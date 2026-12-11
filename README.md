@@ -1,6 +1,29 @@
 # ProjectRF
 
-A program for RF heating simulation in biological tissue. Given an arbitrary electrode geometry and boundary conditions, it computes the electric potential, electric field, and heat dissipation in the tissue, and then uses that dissipation as a source term to evolve the temperature field over time.
+ProjectRF simulates radiofrequency (RF) heating of biological tissue in 3D.
+
+In RF treatments, for example for skin tightening or for reducing subcutaneous fat [5], an electrode on the skin applies an alternating voltage of around 1 MHz. The current flows through the tissue to a return electrode and heats it on the way. Skin, fat and muscle conduct the current differently, so they do not heat equally. ProjectRF computes where the heat is deposited and how the temperature of the tissue changes during a treatment.
+
+![Three cross-sections of the same tissue: the set-up with the current paths, the heat deposited by the RF current, and the temperature after 20 s](docs/overview.png)
+
+*A round electrode, 20 mm across, at 50 V on 2 mm of skin, 10 mm of fat and muscle, with a return electrode under the muscle at 30 mm depth and the material properties of the examples; a cross-section through the centre of the electrode. The current spreads from the electrode to the return electrode (left). Fat conducts poorly, so the same current deposits about ten times more heat in it than in the skin above (middle). After 20 s the fat under the electrode is the warmest layer, apart from hot spots in the skin at the edge of the electrode (right).*
+
+## What it does
+
+You describe the problem in a short Julia script, such as those in `Examples/`:
+
+- **Tissue**: a box divided into a uniform 3D grid of cells, each assigned a material with its electrical conductivity, permittivity, volumetric heat capacity and thermal conductivity.
+- **Electrodes**: the potential on the faces of the box, as a function of position; the rest of the faces is insulating.
+- **Treatment**: a schedule of heating and cooling phases.
+
+ProjectRF then works in two steps:
+
+1. **RF simulation** (`run_simulation`): solves for the electric potential in the tissue, and from it the electric field and the heat it deposits, `Qel` [W/m³].
+2. **Heat simulation** (`run_heat_simulation`): uses `Qel` as the heat source and computes the temperature over time, optionally with a live plot.
+
+The results can be shown as interactive 3D slice plots and saved to HDF5 files. Both steps run on the CPU, in parallel when Julia is started with several threads, or on an NVIDIA GPU.
+
+The model has no blood perfusion, the tissue properties do not change with temperature, and the outer faces of the box are thermally insulated (Section 1.2).
 
 ## Requirements
 
