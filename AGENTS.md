@@ -18,6 +18,7 @@ Instructions for AI coding agents working in this repository.
 - `src/RunSimulation.jl` — the two entry points, `run_simulation` and `run_heat_simulation`.
 - `src/SimulationIO.jl` — HDF5 save and load.
 - `Examples/` — runnable scripts for end users (see below).
+- `docs/` — `overview.jl` makes `overview.png`, the figure at the start of the README; update it like the examples when the public API changes.
 - `test/` — test suite, entry point `runtests.jl`. `test/Project.toml` is part of a Pkg workspace and shares the root `Manifest.toml`.
 
 ## Less is more
