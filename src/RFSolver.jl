@@ -127,6 +127,7 @@ function solve_rf(grid, rf_params::Config.RFParams, grid_params::Config.GridPara
         prescribed = filter(getfacetset(grid, boundary_name)) do (cell, facet)
             all(n -> value(get_node_coordinate(grid, n), 0.0) !== nothing, Ferrite.facets(getcells(grid, cell))[facet])
         end
+        isempty(prescribed) && error("The condition on \"$boundary_name\" covers no whole cell face")
         add!(ch, Dirichlet(:V_dof, prescribed, condition))
     end
     close!(ch)

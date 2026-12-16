@@ -62,6 +62,13 @@ using Ferrite: get_node_coordinate
         end
     end
 
+    @testset "an electrode that covers no whole cell face is an error" begin
+        gp = GridParams(0.01, 0.01, 0.01, 4, 4, 4)  # 2.5 mm cells
+        rf = RFParams(fill(0.3, 4, 4, 4), zeros(4, 4, 4), zeros(4, 4, 4), 1e6)
+        electrode(x, t) = hypot(x[1], x[2]) <= 1e-3 ? 10.0 : nothing  # reaches one node only
+        @test_throws "\"top\" covers no whole cell face" run_simulation(gp, rf, Dict("top" => electrode, "bottom" => (x, t) -> 0.0))
+    end
+
     @testset "a node shared by two faces takes the potential of the later face, alphabetically" begin
         gp = GridParams(0.01, 0.01, 0.01, 4, 4, 4)
         rf = RFParams(fill(0.3, 4, 4, 4), zeros(4, 4, 4), zeros(4, 4, 4), 1e6)
