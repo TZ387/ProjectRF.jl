@@ -120,7 +120,8 @@ function solve_rf(grid, rf_params::Config.RFParams, grid_params::Config.GridPara
     close!(dh)
 
     ch = ConstraintHandler(dh)
-    for (boundary_name, condition) in boundary_conditions
+    # Sorted, as Ferrite keeps the last constraint on a node shared by two faces: the later name wins
+    for (boundary_name, condition) in sort(collect(boundary_conditions); by = first)
         # Facets where the condition returns nothing stay insulating; Ferrite accepts f(x) as well as f(x, t)
         value = hasmethod(condition, Tuple{Vec{3, Float64}, Float64}) ? condition : (x, _) -> condition(x)
         prescribed = filter(getfacetset(grid, boundary_name)) do (cell, facet)

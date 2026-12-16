@@ -61,4 +61,14 @@ using Ferrite: get_node_coordinate
             @test V ≈ reverse(V, dims = 1) && V ≈ reverse(V, dims = 2)
         end
     end
+
+    @testset "a node shared by two faces takes the potential of the later face, alphabetically" begin
+        gp = GridParams(0.01, 0.01, 0.01, 4, 4, 4)
+        rf = RFParams(fill(0.3, 4, 4, 4), zeros(4, 4, 4), zeros(4, 4, 4), 1e6)
+        for (later, earlier, edge) in (("left", "back", V -> V[1, end, :]), ("right", "front", V -> V[end, 1, :]))
+            bc = Dict(later => (x, t) -> 3.0, earlier => (x, t) -> 7.0)
+            _, _, _, _, _, V = @test_logs min_level = Logging.Warn run_simulation(gp, rf, bc)
+            @test all(edge(V) .== 3)
+        end
+    end
 end
