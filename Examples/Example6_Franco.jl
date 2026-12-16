@@ -64,6 +64,7 @@ function main()
             a = 1.28  # Correlation constant
             b = -2.25e-3  # Correlation constant
             l = 16  # Total number of coil turns
+            # P and I are placeholders, not values from [5]; only P·I matters, and this one heats far faster than in [5]
             P = 2000.0  # Applied RF power [W]
             I = 1.0  # Impedance of tissues [Ω]
 
