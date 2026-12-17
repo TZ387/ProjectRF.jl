@@ -195,12 +195,17 @@ By default Julia starts with a single thread, so the parallel kernels described 
 
 **VS Code** — nothing to do: the repository's `.vscode/settings.json` starts the Julia extension's REPL with `--threads auto`.
 
-**Command line / other environments** — pass the flag when starting Julia, or set the environment variable in the terminal first:
+**Command line / other environments** — to use all threads in one session, start Julia with the flag:
 
-```
+```bash
 julia --threads auto
-export JULIA_NUM_THREADS=auto           # Linux and macOS
-$env:JULIA_NUM_THREADS = "auto"         # Windows PowerShell
+```
+
+To use them in every session, set the environment variable once for your user account. It takes effect in newly opened terminals:
+
+```text
+echo 'export JULIA_NUM_THREADS=auto' >> ~/.bashrc                            # Linux; ~/.zshrc on macOS
+[Environment]::SetEnvironmentVariable("JULIA_NUM_THREADS", "auto", "User")   # Windows PowerShell
 ```
 
 You can confirm the thread count inside Julia with `Threads.nthreads()`.
