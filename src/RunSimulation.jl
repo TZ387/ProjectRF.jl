@@ -11,7 +11,7 @@ export run_simulation, run_heat_simulation
 function check_hardware(use_gpu)
     use_gpu && !CUDA.functional() && error("use_gpu = true, but CUDA.jl found no usable NVIDIA GPU")
     !use_gpu && Threads.nthreads() == 1 &&
-        @warn "Julia is running on one thread; start it with --threads auto to use all CPU cores"
+        @info "Julia is running on one thread; start it with --threads auto to use all CPU cores"
 end
 
 function run_simulation(grid_params, rf_params, boundary_conditions; use_gpu::Bool = false)
