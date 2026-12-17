@@ -41,11 +41,8 @@ struct HeatParams
 end
 
 # T_plot_min and T_plot_max are optional keywords
-function HeatParams(schedule, n_update, T_initial, VHC, k;
-                    T_plot_min::Union{Float64,Nothing} = nothing,
-                    T_plot_max::Union{Float64,Nothing} = nothing)
+HeatParams(schedule, n_update, T_initial, VHC, k; T_plot_min = nothing, T_plot_max = nothing) =
     HeatParams(schedule, n_update, T_initial, VHC, k, T_plot_min, T_plot_max)
-end
 
 # Parameters for grid setup
 struct GridParams
