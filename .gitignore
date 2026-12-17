@@ -1,6 +1,7 @@
 /Images
 /Results
-/.vscode
+/.vscode/*
+!/.vscode/settings.json
 
 *.h5
 prompt.txt

@@ -193,13 +193,7 @@ Complex arrays such as `V` are stored as their real and imaginary parts. The fil
 
 By default Julia starts with a single thread, so the parallel kernels described in Section 1.3 have no effect. To enable them, Julia must be launched with multiple threads.
 
-**VS Code** — add to `.vscode/settings.json` in the project folder:
-
-```json
-{
-    "julia.additionalArgs": ["--threads", "auto"]
-}
-```
+**VS Code** — nothing to do: the repository's `.vscode/settings.json` starts the Julia extension's REPL with `--threads auto`.
 
 **Command line / other environments** — pass the flag when starting Julia, or set the environment variable in the terminal first:
 
