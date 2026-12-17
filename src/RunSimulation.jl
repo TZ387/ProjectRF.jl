@@ -8,11 +8,15 @@ using ..Timelapse
 
 export run_simulation, run_heat_simulation
 
-check_gpu(use_gpu) = use_gpu && !CUDA.functional() && error("use_gpu = true, but CUDA.jl found no usable NVIDIA GPU")
+function check_hardware(use_gpu)
+    use_gpu && !CUDA.functional() && error("use_gpu = true, but CUDA.jl found no usable NVIDIA GPU")
+    !use_gpu && Threads.nthreads() == 1 &&
+        @warn "Julia is running on one thread; start it with --threads auto to use all CPU cores"
+end
 
 function run_simulation(grid_params, rf_params, boundary_conditions; use_gpu::Bool = false)
 
-    check_gpu(use_gpu)
+    check_hardware(use_gpu)
 
     n_cells = grid_params.nx * grid_params.ny * grid_params.nz
     @info "Setting up grid ($(grid_params.nx)×$(grid_params.ny)×$(grid_params.nz), $n_cells cells)..."
@@ -31,7 +35,7 @@ end
 function run_heat_simulation(Qel, grid_params, heat_params;
                         create_timelapse::Bool = false, use_gpu::Bool = false)
 
-    check_gpu(use_gpu)
+    check_hardware(use_gpu)
 
     if create_timelapse
         @info "Running heat simulation with live plot..."
