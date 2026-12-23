@@ -12,7 +12,7 @@ module HeatSolver
 using CUDA
 using ..Config
 
-export compute_stable_dt, solve_heat_phase
+export compute_stable_dt
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -99,94 +99,46 @@ end
 heat_step!(Tn::CuArray, T, Q, c, kx, ky, kz) =
     @cuda threads = 256 blocks = cld(length(T), 256) heat_kernel!(Tn, T, Q, c, kx, ky, kz)
 
-# ── Phase solver ──────────────────────────────────────────────────────────────
+# ── Schedule solver ───────────────────────────────────────────────────────────
 
-"""
-    solve_heat_phase(T_in, Q_source, heat_params, grid_params, t_phase;
-                     n_update=0, update_cb=nothing, use_gpu=false) -> T
-
-Advance the temperature field over `t_phase` seconds with source `Q_source`.
-
-With `use_gpu = true` the time stepping runs on the GPU, otherwise on all Julia
-threads. The returned field is always a CPU array; `update_cb` receives the field
-on the device it was computed on.
-"""
-function solve_heat_phase(T_in::Array{Float64,3},
-                          Q_source::Array{Float64,3},
-                          heat_params::Config.HeatParams,
-                          grid_params::Config.GridParams,
-                          t_phase::Float64;
-                          n_update::Int  = 0,
-                          update_cb      = nothing,
-                          use_gpu::Bool  = false)
+# Runs every phase of the schedule in turn, with rf_factor·Qel + Q_extra as the source, and returns
+# the final temperature as a CPU array. update_cb(T, t, label), if given, is called n_update times
+# per phase, with T on the device it was computed on.
+function solve_heat_schedule(Qel, heat_params, grid_params; update_cb = nothing, use_gpu = false)
+    (; schedule, n_update, T_initial, VHC, k) = heat_params
+    dims = (grid_params.nx, grid_params.ny, grid_params.nz)
+    all(A -> size(A) == dims, (Qel, T_initial, VHC, k)) ||
+        throw(DimensionMismatch("Qel, T_initial, VHC and k must have the size of the grid, $dims"))
 
     to_device(A) = use_gpu ? CuArray(A) : A
-    T  = to_device(copy(T_in))
+    kx, ky, kz = face_conductances(k, grid_params)
+    Δt_max     = compute_stable_dt(VHC, kx, ky, kz)
+    kx, ky, kz = to_device.((kx, ky, kz))
+    T  = to_device(copy(T_initial))
     Tn = similar(T)
+    t_start = 0.0
 
-    kx, ky, kz = face_conductances(heat_params.k, grid_params)
+    for (phase_idx, phase) in enumerate(schedule)
+        Q         = phase.rf_factor .* Qel .+ phase.Q_extra
+        label     = iszero(Q) ? "cooling" : "heating"
+        num_steps = max(1, ceil(Int, phase.duration / Δt_max))  # Δt_max is infinite without conduction
+        Δt        = phase.duration / num_steps
+        @info "Phase $phase_idx/$(length(schedule)): $label for $(phase.duration) s in $num_steps steps " *
+              "of $(round(Δt; sigdigits=4)) s on $(use_gpu ? "the GPU" : "$(Threads.nthreads()) CPU threads")"
 
-    Δt        = compute_stable_dt(heat_params.VHC, kx, ky, kz)
-    num_steps = max(1, ceil(Int, t_phase / Δt))  # Δt is infinite without conduction
-    Δt        = t_phase / num_steps
-    c         = Δt ./ heat_params.VHC
-
-    Q, c, kx, ky, kz = to_device.((Q_source, c, kx, ky, kz))
-
-    @info "Heat phase: t_phase=$(t_phase) s, " *
-          "Δt=$(round(Δt; sigdigits=4)) s, " *
-          "steps=$num_steps, " *
-          "on $(use_gpu ? "GPU" : "$(Threads.nthreads()) CPU threads")"
-
-    update_steps = Set{Int}()
-    if n_update > 0 && update_cb !== nothing
-        for i in 1:n_update
-            push!(update_steps, round(Int, i * num_steps / n_update))
+        Q, c = to_device.((Q, Δt ./ VHC))
+        update_steps = Set(round(Int, i * num_steps / n_update) for i in 1:n_update)
+        for step in 1:num_steps
+            heat_step!(Tn, T, Q, c, kx, ky, kz)
+            T, Tn = Tn, T
+            update_cb !== nothing && step in update_steps && update_cb(T, t_start + step * Δt, label)
         end
-    end
 
-    t = 0.0
-    for step in 1:num_steps
-        heat_step!(Tn, T, Q, c, kx, ky, kz)
-        T, Tn = Tn, T
-        t += Δt
-        if step in update_steps
-            update_cb(T, t)
-        end
+        t_start += phase.duration
+        @info "Phase $phase_idx complete.  Peak T = $(round(maximum(T); digits=2)) °C"
     end
 
     return Array(T)
-end
-
-# ── Schedule solver ───────────────────────────────────────────────────────────
-
-# Run every phase of the schedule in turn, with rf_factor·Qel + Q_extra as the source.
-# update_cb(T, t, label), if given, is called n_update times per phase.
-function solve_heat_schedule(Qel, heat_params, grid_params; update_cb = nothing, use_gpu = false)
-    dims = (grid_params.nx, grid_params.ny, grid_params.nz)
-    all(A -> size(A) == dims, (Qel, heat_params.T_initial, heat_params.VHC, heat_params.k)) ||
-        throw(DimensionMismatch("Qel, T_initial, VHC and k must have the size of the grid, $dims"))
-
-    T         = heat_params.T_initial
-    t_elapsed = 0.0
-
-    for (phase_idx, phase) in enumerate(heat_params.schedule)
-        Q     = phase.rf_factor .* Qel .+ phase.Q_extra
-        label = iszero(Q) ? "cooling" : "heating"
-        @info "Phase $phase_idx/$(length(heat_params.schedule)): $label for $(phase.duration) s"
-
-        t_off = t_elapsed   # captured by value for this phase's closure
-        cb    = update_cb === nothing ? nothing :
-                (T_curr, t_local) -> update_cb(T_curr, t_off + t_local, label)
-
-        T = solve_heat_phase(T, Q, heat_params, grid_params, phase.duration;
-                             n_update = heat_params.n_update, update_cb = cb, use_gpu)
-
-        @info "Phase $phase_idx complete.  Peak T = $(round(maximum(T); digits=2)) °C"
-        t_elapsed += phase.duration
-    end
-
-    return T
 end
 
 end # module HeatSolver
