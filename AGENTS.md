@@ -12,7 +12,7 @@ Instructions for AI coding agents working in this repository.
 - `src/Config.jl` — `GridParams`, `RFParams`, `HeatPhase`, `HeatParams`, material property setup, coordinate grids.
 - `src/GridSetup.jl` — Ferrite hexahedral grid.
 - `src/RFSolver.jl` — RF potential solve (matrix-free Jacobi-preconditioned COCG, on the CPU or a CUDA GPU) and field calculation.
-- `src/HeatSolver.jl` — explicit finite-difference heat solver, CPU-parallel or on a CUDA GPU.
+- `src/HeatSolver.jl` — finite-difference heat solver with explicit super time stepping, CPU-parallel or on a CUDA GPU.
 - `src/Timelapse.jl` — live GLMakie plot of the heat simulation.
 - `src/Plotting.jl` — slice plots and the E-field direction plot.
 - `src/RunSimulation.jl` — the two entry points, `run_simulation` and `run_heat_simulation`.

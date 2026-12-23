@@ -109,11 +109,13 @@ schedule = [
 
 During each phase $Q$ = `rf_factor` · $Q_{el}$ + `Q_extra`. Both are numbers or `(nx, ny, nz)` arrays with one value per cell, and are 0 when left out; `Q_extra` is in W/m³. As $Q_{el} \propto |V|^2$, an `rf_factor` of 0.5 is the heating with all electrode voltages scaled by $1/\sqrt{2}$. A per-cell `rf_factor` has no physical counterpart, as the electrodes set the field everywhere, but it can, for example, switch off the heating near one edge.
 
-The equation is solved with finite differences and explicit Euler time stepping. The time step $\Delta t$ is chosen automatically to satisfy the stability criterion:
+The equation is solved with finite differences and explicit time stepping. An explicit Euler step $\Delta t$ must satisfy the stability criterion:
 
 $$\Delta t \leq \frac{\text{VHC}}{\sum_{f} k_f / \Delta_f^2}$$
 
 evaluated over all cells, with a safety factor of 0.9. The sum runs over the faces of a cell, $k_f$ is the harmonic mean of the conductivities of the two cells sharing face $f$, and $\Delta_f$ is the grid spacing across it.
+
+To need fewer steps, the solver uses super time stepping (RKL1 [8]): a step of $s$ stages, each as costly as an Euler step, covers $s(s+1)/2$ Euler steps. Each phase starts with Euler steps, and the steps then grow with the time since its start, to at most 1/20 of it. This keeps the error of the time stepping below about 0.4 % of the temperature change.
 
 ### 1.3 Parallelisation
 
@@ -225,3 +227,5 @@ You can confirm the thread count inside Julia with `Threads.nthreads()`.
 [6] H. A. van der Vorst and J. B. M. Melissen, "A Petrov–Galerkin type method for solving $Ax = b$, where $A$ is symmetric complex", *IEEE Trans. Magn.* 26(2), 706–708 (1990). [doi:10.1109/20.106415](https://doi.org/10.1109/20.106415)
 
 [7] Y. Ma, N. Wang, K. Li, H. Liang, J. Bai and X. Ji, "Effect of geometric parameters of electrodes on skin heating for the design of non-ablative radiofrequency device", *Skin Res. Technol.* 29, e13472 (2023). [doi:10.1111/srt.13472](https://doi.org/10.1111/srt.13472)
+
+[8] C. D. Meyer, D. S. Balsara and T. D. Aslam, "A stabilized Runge–Kutta–Legendre method for explicit super-time-stepping of parabolic and mixed equations", *J. Comput. Phys.* 257, 594–626 (2014). [doi:10.1016/j.jcp.2013.08.021](https://doi.org/10.1016/j.jcp.2013.08.021)

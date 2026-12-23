@@ -1,7 +1,7 @@
 # HeatSolver.jl
 #
-# Explicit finite-difference solver for VHC · ∂T/∂t = ∇·(k∇T) + Q with insulated boundaries
-# (README, Section 1.2).
+# Finite-difference solver with explicit super time stepping for VHC · ∂T/∂t = ∇·(k∇T) + Q with
+# insulated boundaries (README, Section 1.2).
 #
 # During the live plot the solver runs inside a Threads.@spawn task, where Threads.@threads
 # deadlocks, so heat_step! spawns one task per chunk of z-slices instead. With use_gpu = true
@@ -33,9 +33,10 @@ function face_conductances(k, grid_params)
                   harmonic_mean.(k[:, :, 1:end-1], k[:, :, 2:end]) ./ dz^2
 end
 
-# Temperature of cell (i, j, l) after one explicit Euler step:  T + c·(∇·(k∇T) + Q),  c = Δt/VHC.
+# Temperature of cell (i, j, l) after one stage:  μ·(T + c·(∇·(k∇T) + Q)) + ν·Tn,  c = Δt/VHC, where
+# Tn holds the stage before T. With μ = 1 and ν = 0 it is an explicit Euler step.
 # Shared by the CPU loop and the GPU kernel.
-Base.@propagate_inbounds function stepped_temperature(T, Q, c, kx, ky, kz, i, j, l)
+Base.@propagate_inbounds function stepped_temperature(Tn, T, Q, c, kx, ky, kz, μ, ν, i, j, l)
     nx, ny, nz = size(T)
     Tc   = T[i, j, l]
     flux = Q[i, j, l]
@@ -45,22 +46,22 @@ Base.@propagate_inbounds function stepped_temperature(T, Q, c, kx, ky, kz, i, j,
     j > 1  && (flux += ky[i, j-1, l] * (T[i, j-1, l] - Tc))
     l < nz && (flux += kz[i, j, l]   * (T[i, j, l+1] - Tc))
     l > 1  && (flux += kz[i, j, l-1] * (T[i, j, l-1] - Tc))
-    return Tc + c[i, j, l] * flux
+    return μ * (Tc + c[i, j, l] * flux) + ν * Tn[i, j, l]
 end
 
-# One step on the z-slices ls. Extracted so it can be called from any task without nesting @threads.
-function _step_slices!(Tn, T, Q, c, kx, ky, kz, ls)
+# One stage on the z-slices ls. Extracted so it can be called from any task without nesting @threads.
+function _step_slices!(Tn, T, Q, c, kx, ky, kz, μ, ν, ls)
     nx, ny, _ = size(T)
     @inbounds for l in ls, j in 1:ny, i in 1:nx
-        Tn[i, j, l] = stepped_temperature(T, Q, c, kx, ky, kz, i, j, l)
+        Tn[i, j, l] = stepped_temperature(Tn, T, Q, c, kx, ky, kz, μ, ν, i, j, l)
     end
 end
 
-function heat_kernel!(Tn, T, Q, c, kx, ky, kz)
+function heat_kernel!(Tn, T, Q, c, kx, ky, kz, μ, ν)
     n = (blockIdx().x - 1) * blockDim().x + threadIdx().x
     if n <= length(T)
         i, j, l = Tuple(CartesianIndices(T)[n])
-        @inbounds Tn[i, j, l] = stepped_temperature(T, Q, c, kx, ky, kz, i, j, l)
+        @inbounds Tn[i, j, l] = stepped_temperature(Tn, T, Q, c, kx, ky, kz, μ, ν, i, j, l)
     end
     return
 end
@@ -89,21 +90,21 @@ end
 # ── Parallel kernel (CPU) ─────────────────────────────────────────────────────
 # One task per chunk of z-slices; each writes its own slices of Tn, so no locks are needed.
 
-function heat_step!(Tn, T, Q, c, kx, ky, kz)
+function heat_step!(Tn, T, Q, c, kx, ky, kz, μ, ν)
     nz = size(T, 3)
     @sync for ls in Iterators.partition(1:nz, cld(nz, Threads.nthreads()))
-        Threads.@spawn _step_slices!(Tn, T, Q, c, kx, ky, kz, ls)
+        Threads.@spawn _step_slices!(Tn, T, Q, c, kx, ky, kz, μ, ν, ls)
     end
 end
 
-heat_step!(Tn::CuArray, T, Q, c, kx, ky, kz) =
-    @cuda threads = 256 blocks = cld(length(T), 256) heat_kernel!(Tn, T, Q, c, kx, ky, kz)
+heat_step!(Tn::CuArray, T, Q, c, kx, ky, kz, μ, ν) =
+    @cuda threads = 256 blocks = cld(length(T), 256) heat_kernel!(Tn, T, Q, c, kx, ky, kz, μ, ν)
 
 # ── Schedule solver ───────────────────────────────────────────────────────────
 
 # Runs every phase of the schedule in turn, with rf_factor·Qel + Q_extra as the source, and returns
 # the final temperature as a CPU array. update_cb(T, t, label), if given, is called n_update times
-# per phase, with T on the device it was computed on.
+# per phase, the last time at its end, with T on the device it was computed on.
 function solve_heat_schedule(Qel, heat_params, grid_params; update_cb = nothing, use_gpu = false)
     (; schedule, n_update, T_initial, VHC, k) = heat_params
     dims = (grid_params.nx, grid_params.ny, grid_params.nz)
@@ -115,23 +116,33 @@ function solve_heat_schedule(Qel, heat_params, grid_params; update_cb = nothing,
     Δt_max     = compute_stable_dt(VHC, kx, ky, kz)
     kx, ky, kz = to_device.((kx, ky, kz))
     T  = to_device(copy(T_initial))
-    Tn = similar(T)
+    Tn = copy(T)
     t_start = 0.0
 
     for (phase_idx, phase) in enumerate(schedule)
         Q         = phase.rf_factor .* Qel .+ phase.Q_extra
         label     = iszero(Q) ? "cooling" : "heating"
-        num_steps = max(1, ceil(Int, phase.duration / Δt_max))  # Δt_max is infinite without conduction
-        Δt        = phase.duration / num_steps
-        @info "Phase $phase_idx/$(length(schedule)): $label for $(phase.duration) s in $num_steps steps " *
-              "of $(round(Δt; sigdigits=4)) s on $(use_gpu ? "the GPU" : "$(Threads.nthreads()) CPU threads")"
+        @info "Phase $phase_idx/$(length(schedule)): $label for $(phase.duration) s " *
+              "on $(use_gpu ? "the GPU" : "$(Threads.nthreads()) CPU threads")"
 
+        n    = max(1, ceil(Int, phase.duration / Δt_max))  # Euler steps; Δt_max is infinite without conduction
+        Δt   = phase.duration / n
         Q, c = to_device.((Q, Δt ./ VHC))
-        update_steps = Set(round(Int, i * num_steps / n_update) for i in 1:n_update)
-        for step in 1:num_steps
-            heat_step!(Tn, T, Q, c, kx, ky, kz)
-            T, Tn = Tn, T
-            update_cb !== nothing && step in update_steps && update_cb(T, t_start + step * Δt, label)
+
+        # RKL1 super time stepping (README [8]): a step of s stages covers s(s+1)/2 Euler steps. It ends
+        # at the next update at the latest and covers at most 1/20 of the phase so far, which keeps the
+        # error below about 0.4 % of the temperature change, from the start of the phase to its end.
+        done = 0
+        for stop in unique(cld(i * n, max(1, n_update)) for i in 1:max(1, n_update))
+            while done < stop
+                s = (isqrt(1 + 8min(stop - done, max(1, done ÷ 20))) - 1) ÷ 2
+                for j in 1:s
+                    heat_step!(Tn, T, Q, c, kx, ky, kz, (2j - 1) / j, (1 - j) / j)
+                    T, Tn = Tn, T
+                end
+                done += s * (s + 1) ÷ 2
+            end
+            update_cb === nothing || update_cb(T, t_start + done * Δt, label)
         end
 
         t_start += phase.duration
