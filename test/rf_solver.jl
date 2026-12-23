@@ -46,6 +46,15 @@ using Ferrite: get_node_coordinate
         @test Qel ≈ 0.5σ .* (X .^ 2 .+ Y .^ 2 .+ ((gp.lx / gp.nx)^2 + (gp.ly / gp.ny)^2) / 12) rtol = 1e-6
     end
 
+    @testset "a perfect insulator beside the tissue carries no current" begin
+        gp = GridParams(0.01, 0.01, 0.01, 4, 4, 4)
+        σ = [i <= 2 ? 0.3 : 0.0 for i in 1:4, j in 1:4, k in 1:4]
+        rf = RFParams(σ, zeros(4, 4, 4), zeros(4, 4, 4), 1e6)
+        _, Qel, _, _, V = @test_logs min_level = Logging.Warn run_simulation(gp, rf, Dict("top" => (x, t) -> 10.0, "bottom" => (x, t) -> 0.0))
+        @test all(isfinite, V)
+        @test Qel ≈ 0.5 .* σ .* (10 / gp.lz)^2 rtol = 1e-6
+    end
+
     @testset "electrode on part of a face, as f(x) and f(x, t)" begin
         gp = GridParams(0.09, 0.09, 0.05, 18, 18, 10)  # cubic cells, 5 mm
         rf = RFParams(fill(0.3, 18, 18, 10), zeros(18, 18, 10), zeros(18, 18, 10), 1e6)

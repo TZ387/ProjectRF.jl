@@ -147,7 +147,7 @@ function solve_rf(grid, rf_params::Config.RFParams, grid_params::Config.GridPara
         view(d, 1+a:nx+a, 1+b:ny+b, 1+c:nz+c) .+= Ke[1, 1] .* κ
     end
     d[fixed] .= 1
-    d_inv = d .= 1 ./ d
+    d_inv = map!(x -> iszero(x) ? x : 1 / x, d, d)  # nodes inside a perfect insulator (κ = 0) stay at 0 V
 
     # ── Matrix-free matvec y = K v ──────────────────────────────────────────
     to_device(A) = use_gpu ? CuArray(A) : A
