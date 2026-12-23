@@ -127,7 +127,7 @@ function solve_heat_phase(T_in::Array{Float64,3},
     kx, ky, kz = face_conductances(heat_params.k, grid_params)
 
     Δt        = compute_stable_dt(heat_params.VHC, kx, ky, kz)
-    num_steps = ceil(Int, t_phase / Δt)
+    num_steps = max(1, ceil(Int, t_phase / Δt))  # Δt is infinite without conduction
     Δt        = t_phase / num_steps
     c         = Δt ./ heat_params.VHC
 
