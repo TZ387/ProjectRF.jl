@@ -49,7 +49,7 @@
         Λ = sum(4 / (l / n)^2 * sin(π / (2n))^2 for (l, n) in ((gp.lx, gp.nx), (gp.ly, gp.ny), (gp.lz, gp.nz)))
         S, VHC, k, t = 1e5, 2e6, 0.5, 3.0
         hp = HeatParams([HeatPhase(duration = t, rf_factor = φ)], 0, fill(37.0, dims), fill(VHC, dims), fill(k, dims))
-        n = ceil(Int, t / compute_stable_dt(hp, gp))
+        n = max(20, ceil(Int, t / compute_stable_dt(hp, gp)))
         a = 0.0
         for _ in 1:n
             a += t / n / VHC * (S - k * Λ * a)

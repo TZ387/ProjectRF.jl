@@ -115,7 +115,7 @@ $$\Delta t \leq \frac{\text{VHC}}{\sum_{f} k_f / \Delta_f^2}$$
 
 evaluated over all cells, with a safety factor of 0.9. The sum runs over the faces of a cell, $k_f$ is the harmonic mean of the conductivities of the two cells sharing face $f$, and $\Delta_f$ is the grid spacing across it.
 
-To need fewer steps, the solver uses super time stepping (RKL1 [8]): a step of $s$ stages, each as costly as an Euler step, covers $s(s+1)/2$ Euler steps. Each phase starts with Euler steps, and the steps then grow with the time since its start, to at most 1/20 of it. This keeps the error of the time stepping below about 0.4 % of the temperature change.
+To need fewer steps, the solver uses super time stepping (RKL1 [8]): a step of $s$ stages, each as costly as an Euler step, covers $s(s+1)/2$ Euler steps. Each phase starts with Euler steps, and the steps then grow with the time since its start, to at most 1/20 of it. Each phase takes at least 20 Euler steps, however short it is. At the end of a phase, the error of the time stepping is below about 0.5 % of the temperature change, or 2 % in phases of fewer than 60 Euler steps.
 
 ### 1.3 Parallelisation
 

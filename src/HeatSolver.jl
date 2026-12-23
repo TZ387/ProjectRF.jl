@@ -125,13 +125,14 @@ function solve_heat_schedule(Qel, heat_params, grid_params; update_cb = nothing,
         @info "Phase $phase_idx/$(length(schedule)): $label for $(phase.duration) s " *
               "on $(use_gpu ? "the GPU" : "$(Threads.nthreads()) CPU threads")"
 
-        n    = max(1, ceil(Int, phase.duration / Δt_max))  # Euler steps; Δt_max is infinite without conduction
+        # Number of Euler steps, at least 20 for accuracy in short phases; Δt_max is infinite without conduction
+        n    = max(20, ceil(Int, phase.duration / Δt_max))
         Δt   = phase.duration / n
         Q, c = to_device.((Q, Δt ./ VHC))
 
         # RKL1 super time stepping (README [8]): a step of s stages covers s(s+1)/2 Euler steps. It ends
-        # at the next update at the latest and covers at most 1/20 of the phase so far, which keeps the
-        # error below about 0.4 % of the temperature change, from the start of the phase to its end.
+        # at the next update at the latest and covers at most 1/20 of the phase so far. At the end of a phase
+        # the error is below about 0.5 % of the temperature change, or 2 % if it takes fewer than 60 Euler steps.
         done = 0
         for stop in unique(cld(i * n, max(1, n_update)) for i in 1:max(1, n_update))
             while done < stop
