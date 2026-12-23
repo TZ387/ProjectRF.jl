@@ -55,6 +55,23 @@ using Ferrite: get_node_coordinate
         @test Qel ≈ 0.5 .* σ .* (10 / gp.lz)^2 rtol = 1e-6
     end
 
+    @testset "turning a problem that varies along every axis turns its solution" begin
+        n, lengths = (4, 5, 6), (0.01, 0.02, 0.015)
+        σ = [0.05 + 0.1 * ((3i + 5j * k + 2k) % 7) for i in 1:4, j in 1:5, k in 1:6]
+        ε_re = [500.0 * ((i * j + 4k) % 5) for i in 1:4, j in 1:5, k in 1:6]
+        function solve(p, electrode, ground)  # axis m of the turned problem is axis p[m] of the original
+            rf = RFParams(permutedims(σ, p), permutedims(ε_re, p), zeros(n[p]), 2π * 1e6)
+            bc = Dict(electrode => x -> 10.0, ground => x -> 0.0)
+            return @test_logs min_level = Logging.Warn run_simulation(GridParams(lengths[p]..., n[p]...), rf, bc)
+        end
+        _, Qel, _, _, V = solve([1, 2, 3], "top", "bottom")
+        for (p, faces) in (([3, 1, 2], ("left", "right")), ([2, 3, 1], ("front", "back")))
+            _, Qel_turned, _, _, V_turned = solve(p, faces...)
+            @test V_turned ≈ permutedims(V, p) rtol = 1e-6
+            @test Qel_turned ≈ permutedims(Qel, p) rtol = 1e-6
+        end
+    end
+
     @testset "electrode on part of a face, as f(x) and f(x, t)" begin
         gp = GridParams(0.09, 0.09, 0.05, 18, 18, 10)  # cubic cells, 5 mm
         rf = RFParams(fill(0.3, 18, 18, 10), zeros(18, 18, 10), zeros(18, 18, 10), 1e6)

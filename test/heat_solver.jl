@@ -29,16 +29,25 @@
         @test_throws DimensionMismatch run_heat_simulation(ones(3, 5, 6), gp, hp)
     end
 
-    @testset "insulated boundaries conserve energy" begin
+    @testset "insulated boundaries conserve energy, whichever way the problem is turned" begin
         VHC = [1e6 * (1 + (i + 2j + 3l) % 4) for i in 1:4, j in 1:5, l in 1:6]
         k = [0.2 + 0.1 * ((2i + j + l) % 5) for i in 1:4, j in 1:5, l in 1:6]
         Q = [1e5 * ((i * j + l) % 3) for i in 1:4, j in 1:5, l in 1:6]
         no_left_edge = [i > 1 for i in 1:4, j in 1:5, l in 1:6]
         Q_extra = [5e4 * ((i + l) % 2) for i in 1:4, j in 1:5, l in 1:6]
-        hp = HeatParams([HeatPhase(duration = 1.5, rf_factor = 1.0), HeatPhase(duration = 1000.0),
-                         HeatPhase(duration = 0.5, rf_factor = no_left_edge, Q_extra = Q_extra)], 0, fill(20.0, dims), VHC, k)
-        T = @test_logs min_level = Logging.Warn run_heat_simulation(Q, gp, hp)
+        function solve(p)  # axis m of the turned problem is axis p[m] of the original
+            turn(A) = permutedims(A, p)
+            hp = HeatParams([HeatPhase(duration = 1.5, rf_factor = 1.0), HeatPhase(duration = 1000.0),
+                             HeatPhase(duration = 0.5, rf_factor = turn(no_left_edge), Q_extra = turn(Q_extra))],
+                            0, fill(20.0, dims[p]), turn(VHC), turn(k))
+            gp_turned = GridParams((gp.lx, gp.ly, gp.lz)[p]..., dims[p]...)
+            return @test_logs min_level = Logging.Warn run_heat_simulation(turn(Q), gp_turned, hp)
+        end
+        T = solve([1, 2, 3])
         @test sum(VHC .* (T .- 20.0)) ≈ sum(Q) * 1.5 + (sum(Q[2:end, :, :]) + sum(Q_extra)) * 0.5 rtol = 1e-10
+        for p in ([3, 1, 2], [2, 3, 1])
+            @test solve(p) .- 20.0 ≈ permutedims(T, p) .- 20.0
+        end
     end
 
     @testset "cosine mode follows the exact explicit-Euler solution" begin
