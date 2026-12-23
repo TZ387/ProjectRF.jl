@@ -81,7 +81,8 @@ function _write_field(group, name::String, v)
 end
 
 # Write an array with shuffle filter and moderate deflate compression
-function _write_compressed(group, name::String, data::Array, chunk)
+function _write_compressed(group, name::String, data, chunk)
+    data = convert(Array, data)
     ds = create_dataset(
         group, name, datatype(data), dataspace(data);
         chunk   = chunk,

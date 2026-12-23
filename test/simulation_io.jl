@@ -5,9 +5,12 @@
         material_indices = reshape([1 + i % 3 for i in 1:24], 4, 3, 2)
         Qel = reshape(collect(1.0:24.0), 4, 3, 2)
         Z = complex.(Qel, -Qel)
+        mask_file = joinpath(dir, "mask.h5")
         redirect_stdout(devnull) do
             save_simulation(file, gp, material_indices; Qel, Z, frequency = 1e6, label = "test")
+            save_simulation(mask_file, gp, material_indices .== 1)
         end
+        @test load_simulation(mask_file)[2] == (material_indices .== 1)
 
         gp_loaded, indices_loaded, data = load_simulation(file)
         @test gp_loaded == gp
