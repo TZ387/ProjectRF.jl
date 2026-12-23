@@ -22,6 +22,11 @@ struct HeatPhase
     duration  :: Float64                                # [s]
     rf_factor :: Union{Real, AbstractArray{<:Real, 3}}  # Factor on the RF power Qel
     Q_extra   :: Union{Real, AbstractArray{<:Real, 3}}  # Additional heat source [W/m³]
+
+    function HeatPhase(duration, rf_factor, Q_extra)
+        duration >= 0 || throw(ArgumentError("The duration of a heat phase must be 0 s or more, not $duration s"))
+        return new(duration, rf_factor, Q_extra)
+    end
 end
 
 HeatPhase(; duration, rf_factor = 0.0, Q_extra = 0.0) = HeatPhase(duration, rf_factor, Q_extra)

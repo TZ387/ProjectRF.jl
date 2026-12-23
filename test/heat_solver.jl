@@ -23,6 +23,10 @@
         @test run_heat_simulation(fill(1e5, dims), gp, hp) ≈ fill(37.1, dims)
     end
 
+    @testset "a negative phase duration is an error" begin
+        @test_throws ArgumentError HeatPhase(duration = -1.0)
+    end
+
     @testset "Qel from another grid is an error" begin
         hp = HeatParams([HeatPhase(duration = 1.0, rf_factor = 1.0)], 0, fill(37.0, dims), fill(2e6, dims), fill(0.5, dims))
         @test_throws DimensionMismatch run_heat_simulation(ones(4, 5, 7), gp, hp)
