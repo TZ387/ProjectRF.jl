@@ -91,7 +91,7 @@ function _write_compressed(group, name::String, data::Array, chunk)
 end
 
 # Choose chunk size targeting ~32K elements, scaled to array dimensionality
-_autochunk(sz::Tuple) = length(sz) in 1:3 ? min.(sz, round(Int, 32_768^(1 / length(sz)))) : sz
+_autochunk(sz::Tuple) = min.(sz, round(Int, 32_768^(1 / length(sz))))
 
 # Recursively load a group, reconstructing complex arrays from real/imag subgroups
 function _load_group(group)
