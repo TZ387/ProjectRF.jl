@@ -88,7 +88,7 @@ function main()
     )
 
     # Run the simulation
-    grid, V_dof, Qel, E_mag, E_vec, V = run_simulation(
+    grid, Qel, E_mag, E_vec, V = run_simulation(
         grid_params, rf_params, boundary_conditions; use_gpu = use_gpu);
 
     # Save RF results
@@ -99,8 +99,8 @@ function main()
 
     T_final = run_heat_simulation(Qel, grid_params, heat_params; create_timelapse = create_timelapse, use_gpu = use_gpu)
 
-    return grid, V_dof, Qel, E_mag, E_vec, V, T_final
+    return grid, Qel, E_mag, E_vec, V, T_final
 end
 
 # Call the main function and return values for potential inspection
-grid, V_dof, Qel, E_mag, E_vec, V, T_final = main();
+grid, Qel, E_mag, E_vec, V, T_final = main();

@@ -22,7 +22,7 @@ using CUDA: CUDA
             electrode(x, t) = abs(x[1]) <= 0.02 && abs(x[2]) <= 0.02 ? 100.0 * (1 + x[2] / 0.02) : nothing
             bc = Dict("top" => electrode, "bottom" => (x, t) -> 0.0)
             on_gpu = @test_logs min_level = Logging.Warn run_simulation(gp, rf, bc; use_gpu = true)
-            for (gpu, cpu) in zip(on_gpu[2:end], run_simulation(gp, rf, bc)[2:end])  # V_dof, Qel, E_mag, E_vec, V
+            for (gpu, cpu) in zip(on_gpu[2:end], run_simulation(gp, rf, bc)[2:end])  # Qel, E_mag, E_vec, V
                 @test gpu ≈ cpu rtol = 1e-6
             end
         end

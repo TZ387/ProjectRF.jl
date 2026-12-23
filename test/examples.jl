@@ -12,7 +12,7 @@ function run_example(file)
     Core.eval(m, :(using ProjectRF))
     Core.eval(m, quote
         const recorded = Dict{Symbol, Any}()
-        run_simulation(gp, rf, bc; kwargs...) = (recorded[:rf] = (; gp, rf, bc); (nothing, nothing, zero(rf.sigma), nothing, nothing, nothing))
+        run_simulation(gp, rf, bc; kwargs...) = (recorded[:rf] = (; gp, rf, bc); (nothing, zero(rf.sigma), nothing, nothing, nothing))
         run_heat_simulation(Qel, gp, hp; kwargs...) = (recorded[:heat] = hp; nothing)
         plot_graphs(args...) = nothing
         plot_slices(args...; kwargs...) = nothing
@@ -32,7 +32,7 @@ function test_example(m)
 
     coarse = GridParams(gp.lx, gp.ly, gp.lz, cld(gp.nx, 5), cld(gp.ny, 5), cld(gp.nz, 5))
     sigma, epsilon_re, epsilon_im, VHC, k = setup_material_properties(m.geometryDefinition(coarse), m.define_material_properties())
-    grid, _, Qel, _, _, V = @test_logs min_level = Logging.Warn run_simulation(coarse, RFParams(sigma, epsilon_re, epsilon_im, rf.ω), bc)
+    grid, Qel, _, _, V = @test_logs min_level = Logging.Warn run_simulation(coarse, RFParams(sigma, epsilon_re, epsilon_im, rf.ω), bc)
     @test all(isfinite, V) && all(>=(0), Qel)
 
     # Every node where a boundary condition gives a value holds that value

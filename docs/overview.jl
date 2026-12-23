@@ -24,7 +24,7 @@ boundary_conditions = Dict(
     "top"    => (x, t) -> hypot(x[1], x[2]) <= R ? V0 : nothing,   # insulating around the electrode
     "bottom" => (x, t) -> 0.0)
 
-_, _, Qel, _, E_vec, _ = run_simulation(gp, RFParams(sigma, epsilon_re, epsilon_im, ω), boundary_conditions; use_gpu)
+_, Qel, _, E_vec, _ = run_simulation(gp, RFParams(sigma, epsilon_re, epsilon_im, ω), boundary_conditions; use_gpu)
 heat_params = HeatParams([HeatPhase(duration = t_heat, rf_factor = 1.0)], 1, fill(37.0, size(M)), VHC, k)
 T = run_heat_simulation(Qel, gp, heat_params; use_gpu)
 

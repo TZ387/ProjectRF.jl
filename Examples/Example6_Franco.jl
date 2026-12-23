@@ -77,7 +77,7 @@ function main()
     )
 
     # Run the simulation
-    grid, V_dof, Qel, E_mag, E_vec, V = run_simulation(
+    grid, Qel, E_mag, E_vec, V = run_simulation(
         grid_params, rf_params, boundary_conditions; use_gpu = use_gpu);
 
     # Save RF results
@@ -85,13 +85,12 @@ function main()
         Qel   = Qel,
         E_mag = E_mag,
         V = V,
-        V_dof     = V_dof,
     )
 
     plot_graphs(material_indices, grid_params, Qel, E_mag, E_vec, V, "Images/Example6_Franco")
 
-    return grid, V_dof, Qel, E_mag, E_vec, V
+    return grid, Qel, E_mag, E_vec, V
 end
 
 # Call the main function and return values for potential inspection
-grid, V_dof, Qel, E_mag, E_vec, V = main();
+grid, Qel, E_mag, E_vec, V = main();

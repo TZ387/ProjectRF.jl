@@ -136,7 +136,7 @@ The workflow consists of two steps that can be run independently.
 Run `run_simulation` to obtain the electric field results and the heat source `Qel`:
 
 ```julia
-grid, V_dof, Qel, E_mag, E_vec, V = run_simulation(grid_params, rf_params, boundary_conditions)
+grid, Qel, E_mag, E_vec, V = run_simulation(grid_params, rf_params, boundary_conditions)
 ```
 
 `boundary_conditions` assigns a potential to faces of the domain (`"top"`, `"bottom"`, `"left"`, `"right"`, `"front"`, `"back"`); faces that are not listed, and parts of a face where the function returns `nothing`, are insulating. A cell face on the boundary takes the potential only if the function gives a value at all four of its corners, so an electrode must cover at least one whole cell face. A node shared by two faces takes the potential of the face whose name comes later alphabetically, so `"top"` takes precedence over all other faces. Each entry is a function of the position `x`, which is centred in x and y and runs in z, the depth into the tissue, from 0 at the `"top"` face to `lz` at the `"bottom"` face:

@@ -23,13 +23,12 @@ function run_simulation(grid_params, rf_params, boundary_conditions; use_gpu::Bo
     grid = GridSetup.setup_grid(grid_params)
 
     @info "Solving RF problem$(use_gpu ? " on the GPU" : "")..."
-    V_dof, dh = solve_rf(grid, rf_params, grid_params, boundary_conditions; use_gpu)
-    V = convert_V(V_dof, dh, grid_params)
+    V = solve_rf(grid, rf_params, grid_params, boundary_conditions; use_gpu)
 
     @info "Computing electric field and thermal dissipation..."
     Qel, E_mag, E_vec = calculate_fields(V, rf_params, grid_params)
 
-    return grid, V_dof, Qel, E_mag, E_vec, V
+    return grid, Qel, E_mag, E_vec, V
 end
 
 function run_heat_simulation(Qel, grid_params, heat_params;

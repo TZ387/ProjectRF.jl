@@ -8,7 +8,7 @@ GLMakie.activate!(visible = false)
     sigma = [0.2, 0.5][material_indices]
     rf = RFParams(sigma, fill(1e4, size(sigma)), zeros(size(sigma)), 1e6)  # complex V and E
     bc = Dict("top" => (x, t) -> abs(x[1]) <= 0.02 ? 100.0 : nothing, "bottom" => (x, t) -> 0.0)
-    _, _, Qel, E_mag, E_vec, V = @test_logs min_level = Logging.Warn run_simulation(gp, rf, bc)
+    _, Qel, E_mag, E_vec, V = @test_logs min_level = Logging.Warn run_simulation(gp, rf, bc)
     mktempdir() do dir
         plot_graphs(material_indices, gp, Qel, E_mag, E_vec, V, joinpath(dir, "plot"))
         @test all(isfile(joinpath(dir, "plot_$c.png")) for c in 'a':'e')

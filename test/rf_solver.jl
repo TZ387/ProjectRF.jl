@@ -14,7 +14,7 @@ using Ferrite: get_node_coordinate
         gp = GridParams(0.01, 0.01, sum(L), 3, 3, 21)  # layer interfaces fall on nodes
         layer = [findfirst(>(z), cumsum(L)) for z in create_coordinate_grids(gp)[3]]
         bc = Dict("top" => (x, t) -> 10.0, "bottom" => (x, t) -> 0.0)
-        _, _, Qel, E_mag, E_vec, V = @test_logs min_level = Logging.Warn run_simulation(gp, RFParams(σ[layer], ε_re[layer], ε_im[layer], ω), bc)
+        _, Qel, E_mag, E_vec, V = @test_logs min_level = Logging.Warn run_simulation(gp, RFParams(σ[layer], ε_re[layer], ε_im[layer], ω), bc)
 
         J = 10 / sum(L ./ γ)  # current density
         depth = [0; cumsum(L)]
@@ -30,7 +30,7 @@ using Ferrite: get_node_coordinate
         gp = GridParams(0.01, 0.01, 0.01, 2, 2, 4)
         σ, ε_re, ε_im, ω = 0.2, 1e4, 1e3, 1e6
         rf = RFParams(fill(σ, 2, 2, 4), fill(ε_re, 2, 2, 4), fill(ε_im, 2, 2, 4), ω)
-        _, _, Qel, _, _, _ = @test_logs min_level = Logging.Warn run_simulation(gp, rf, Dict("top" => (x, t) -> 5.0, "bottom" => (x, t) -> 0.0))
+        _, Qel, _, _, _ = @test_logs min_level = Logging.Warn run_simulation(gp, rf, Dict("top" => (x, t) -> 5.0, "bottom" => (x, t) -> 0.0))
         @test Qel ≈ fill(0.5 * (σ + ω * ε0 * ε_im) * (5.0 / gp.lz)^2, 2, 2, 4) rtol = 1e-6
     end
 
@@ -41,7 +41,7 @@ using Ferrite: get_node_coordinate
         σ = 0.3
         rf = RFParams(fill(σ, 4, 6, 2), zeros(4, 6, 2), zeros(4, 6, 2), 1e6)
         bc = Dict(face => (x, t) -> x[1] * x[2] for face in ("top", "bottom", "left", "right", "front", "back"))
-        _, _, Qel, _, _, _ = @test_logs min_level = Logging.Warn run_simulation(gp, rf, bc)
+        _, Qel, _, _, _ = @test_logs min_level = Logging.Warn run_simulation(gp, rf, bc)
         X, Y, _ = create_coordinate_grids(gp)
         @test Qel ≈ 0.5σ .* (X .^ 2 .+ Y .^ 2 .+ ((gp.lx / gp.nx)^2 + (gp.ly / gp.ny)^2) / 12) rtol = 1e-6
     end
@@ -51,7 +51,7 @@ using Ferrite: get_node_coordinate
         rf = RFParams(fill(0.3, 18, 18, 10), zeros(18, 18, 10), zeros(18, 18, 10), 1e6)
         on_electrode(x) = abs(x[1]) <= 0.02 && abs(x[2]) <= 0.02
         for electrode in (x -> on_electrode(x) ? 100.0 : nothing, (x, t) -> on_electrode(x) ? 100.0 : nothing)
-            grid, _, _, _, _, V = @test_logs min_level = Logging.Warn run_simulation(gp, rf, Dict("top" => electrode, "bottom" => x -> 0.0))
+            grid, _, _, _, V = @test_logs min_level = Logging.Warn run_simulation(gp, rf, Dict("top" => electrode, "bottom" => x -> 0.0))
             coords = [get_node_coordinate(n) for n in grid.nodes]
             top = [x[3] == 0 for x in coords]
             held = top .& on_electrode.(coords)
@@ -69,12 +69,20 @@ using Ferrite: get_node_coordinate
         @test_throws "\"top\" covers no whole cell face" run_simulation(gp, rf, Dict("top" => electrode, "bottom" => (x, t) -> 0.0))
     end
 
+    @testset "material arrays of another size are an error" begin
+        gp = GridParams(0.01, 0.01, 0.01, 4, 4, 4)
+        for n in (3, 5)
+            rf = RFParams(fill(0.3, 4, 4, n), zeros(4, 4, n), zeros(4, 4, n), 1e6)
+            @test_throws DimensionMismatch run_simulation(gp, rf, Dict("top" => (x, t) -> 10.0, "bottom" => (x, t) -> 0.0))
+        end
+    end
+
     @testset "a node shared by two faces takes the potential of the later face, alphabetically" begin
         gp = GridParams(0.01, 0.01, 0.01, 4, 4, 4)
         rf = RFParams(fill(0.3, 4, 4, 4), zeros(4, 4, 4), zeros(4, 4, 4), 1e6)
         for (later, earlier, edge) in (("left", "back", V -> V[1, end, :]), ("right", "front", V -> V[end, 1, :]))
             bc = Dict(later => (x, t) -> 3.0, earlier => (x, t) -> 7.0)
-            _, _, _, _, _, V = @test_logs min_level = Logging.Warn run_simulation(gp, rf, bc)
+            _, _, _, _, V = @test_logs min_level = Logging.Warn run_simulation(gp, rf, bc)
             @test all(edge(V) .== 3)
         end
     end
