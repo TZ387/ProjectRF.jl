@@ -10,6 +10,7 @@ function save_simulation(filepath::String,
                          grid_params::Config.GridParams,
                          material_indices;
                          kwargs...)
+    mkpath(dirname(filepath))
     h5open(filepath, "w") do f
         _save_grid_params(f, grid_params)
         _write_compressed(f, "material_indices", material_indices, _autochunk(size(material_indices)))

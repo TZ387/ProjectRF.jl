@@ -1,6 +1,6 @@
 @testset "Simulation IO" begin
     mktempdir() do dir
-        file = joinpath(dir, "simulation.h5")
+        file = joinpath(dir, "new folder", "simulation.h5")
         gp = GridParams(0.3, 0.2, 0.01, 4, 3, 2)
         material_indices = reshape([1 + i % 3 for i in 1:24], 4, 3, 2)
         Qel = reshape(collect(1.0:24.0), 4, 3, 2)
