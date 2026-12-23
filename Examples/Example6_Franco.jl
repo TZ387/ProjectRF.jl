@@ -61,12 +61,11 @@ function main()
         "bottom" => (x, t) -> 0.0,
         "top" => (x, t) -> begin  # Eq. (7) of Franco et al. 2010, README [5]
             L = 0.02  # Half of the length of the electrode in meters
-            a = 1.28  # Correlation constant
-            b = -2.25e-3  # Correlation constant
+            a = -2.25e-3  # Correlation constants; [5] prints these two values swapped, which would give
+            b = 1.28      # 0 V at the centre of the electrode and kilovolts at its edge
             l = 16  # Total number of coil turns
-            # P and I are placeholders, not values from [5]; only P·I matters, and this one heats far faster than in [5]
-            P = 2000.0  # Applied RF power [W]
-            I = 1.0  # Impedance of tissues [Ω]
+            P = 10.0   # Applied RF power [W]; P and I are example values, not from [5]
+            I = 200.0  # Impedance of tissues [Ω]
 
             if abs(x[2]) <= L && abs(x[1]) <= L
                 return (a * (l * x[2] / L)^2 + b) * sqrt(P * I)
