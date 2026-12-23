@@ -66,9 +66,10 @@ function main()
             l = 16  # Total number of coil turns
             P = 10.0   # Applied RF power [W]; P and I are example values, not from [5]
             I = 200.0  # Impedance of tissues [Ω]
+            r = max(abs(x[1]), abs(x[2]))  # The coil turns are concentric squares
 
-            if abs(x[2]) <= L && abs(x[1]) <= L
-                return (a * (l * x[2] / L)^2 + b) * sqrt(P * I)
+            if r <= L
+                return (a * (l * r / L)^2 + b) * sqrt(P * I)
             else
                 return nothing  # Insulating skin outside the applicator, as in [5]
             end
