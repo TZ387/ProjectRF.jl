@@ -13,9 +13,9 @@ M[Z .> 0.002] .= 2                   # fat below 2 mm
 M[Z .> 0.012] .= 3                   # muscle below 12 mm
 
 materials = Dict{Int, NamedTuple}(   # as in the examples
-    1 => (name = "Skin",   sigma = 0.22,  epsilon_re = 1833, epsilon_im = 0, VHC = 4.18e6, k = 0.6),
-    2 => (name = "Fat",    sigma = 0.025, epsilon_re = 27.2, epsilon_im = 0, VHC = 1.0e6,  k = 0.5),
-    3 => (name = "Muscle", sigma = 0.5,   epsilon_re = 1836, epsilon_im = 0, VHC = 1.0e6,  k = 0.5))
+    1 => (name = "Skin",   sigma = 0.22,  epsilon_re = 1833, epsilon_im = 0, VHC = 4.56e6, k = 0.53),
+    2 => (name = "Fat",    sigma = 0.025, epsilon_re = 27.2, epsilon_im = 0, VHC = 1.96e6, k = 0.16),
+    3 => (name = "Muscle", sigma = 0.5,   epsilon_re = 1836, epsilon_im = 0, VHC = 4.83e6, k = 0.53))
 sigma, epsilon_re, epsilon_im, VHC, k = setup_material_properties(M, materials)
 ω = 2π * 1e6
 

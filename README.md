@@ -95,7 +95,7 @@ The temperature field $T$ is evolved using the classic heat equation, with $Q_{e
 
 $$\text{VHC}(\mathbf{x})\, \frac{\partial T}{\partial t} = \nabla \cdot [k(\mathbf{x})\, \nabla T] + Q(\mathbf{x},t)$$
 
-where VHC $= \rho c$ [J/(m³·K)] is the volumetric heat capacity and $k$ [W/(m·K)] is the thermal conductivity, both spatially varying according to the tissue geometry. All outer boundaries are insulated (zero heat flux).
+where VHC $= \rho c$ [J/(m³·K)] is the volumetric heat capacity and $k$ [W/(m·K)] is the thermal conductivity, both spatially varying according to the tissue geometry. The examples take the thermal properties of the tissues from [5] and of the coupling gel from [7]. All outer boundaries are insulated (zero heat flux).
 
 The simulation follows an arbitrary **heating schedule** — an ordered list of phases, for example:
 
@@ -223,3 +223,5 @@ You can confirm the thread count inside Julia with `Threads.nthreads()`.
 [5] W. Franco, A. Kothare, S. J. Ronan, R. C. Grekin and T. H. McCalmont, "Hyperthermic Injury to Adipocyte Cells by Selective Heating of Subcutaneous Fat With a Novel Radiofrequency Device: Feasibility Studies", *Lasers Surg. Med.* 42, 361–370 (2010). [doi:10.1002/lsm.20925](https://doi.org/10.1002/lsm.20925)
 
 [6] H. A. van der Vorst and J. B. M. Melissen, "A Petrov–Galerkin type method for solving $Ax = b$, where $A$ is symmetric complex", *IEEE Trans. Magn.* 26(2), 706–708 (1990). [doi:10.1109/20.106415](https://doi.org/10.1109/20.106415)
+
+[7] Y. Ma, N. Wang, K. Li, H. Liang, J. Bai and X. Ji, "Effect of geometric parameters of electrodes on skin heating for the design of non-ablative radiofrequency device", *Skin Res. Technol.* 29, e13472 (2023). [doi:10.1111/srt.13472](https://doi.org/10.1111/srt.13472)

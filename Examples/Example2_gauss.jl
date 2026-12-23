@@ -21,10 +21,11 @@ function define_material_properties()
     materials = Dict{Int, NamedTuple}()
     
     # Relative permittivities; epsilon_re of the tissues at 1 MHz from [3] in the README, the gel taken as water-like
-    materials[1] = (name = "Gel", sigma = 0.3, epsilon_re = 80, epsilon_im = 0, VHC = 1.0e6, k = 0.025)
-    materials[2] = (name = "Skin", sigma = 0.22, epsilon_re = 1833, epsilon_im = 0, VHC = 4.18e6, k = 0.6)
-    materials[3] = (name = "Fat", sigma = 0.025, epsilon_re = 27.2, epsilon_im = 0, VHC = 1.0e6, k = 0.5)
-    materials[4] = (name = "Muscle", sigma = 0.5, epsilon_re = 1836, epsilon_im = 0, VHC = 1.0e6, k = 0.5)
+    # VHC and k of the tissues from Table 2 of [5], of the gel from [7]
+    materials[1] = (name = "Gel", sigma = 0.3, epsilon_re = 80, epsilon_im = 0, VHC = 3.88e6, k = 0.5)
+    materials[2] = (name = "Skin", sigma = 0.22, epsilon_re = 1833, epsilon_im = 0, VHC = 4.56e6, k = 0.53)
+    materials[3] = (name = "Fat", sigma = 0.025, epsilon_re = 27.2, epsilon_im = 0, VHC = 1.96e6, k = 0.16)
+    materials[4] = (name = "Muscle", sigma = 0.5, epsilon_re = 1836, epsilon_im = 0, VHC = 4.83e6, k = 0.53)
     
     return materials
 end
