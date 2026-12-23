@@ -163,6 +163,10 @@ end
 # Run every phase of the schedule in turn, with rf_factor·Qel + Q_extra as the source.
 # update_cb(T, t, label), if given, is called n_update times per phase.
 function solve_heat_schedule(Qel, heat_params, grid_params; update_cb = nothing, use_gpu = false)
+    dims = (grid_params.nx, grid_params.ny, grid_params.nz)
+    all(A -> size(A) == dims, (Qel, heat_params.T_initial, heat_params.VHC, heat_params.k)) ||
+        throw(DimensionMismatch("Qel, T_initial, VHC and k must have the size of the grid, $dims"))
+
     T         = heat_params.T_initial
     t_elapsed = 0.0
 

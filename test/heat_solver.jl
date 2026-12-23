@@ -23,6 +23,12 @@
         @test run_heat_simulation(fill(1e5, dims), gp, hp) ≈ fill(37.1, dims)
     end
 
+    @testset "Qel from another grid is an error" begin
+        hp = HeatParams([HeatPhase(duration = 1.0, rf_factor = 1.0)], 0, fill(37.0, dims), fill(2e6, dims), fill(0.5, dims))
+        @test_throws DimensionMismatch run_heat_simulation(ones(4, 5, 7), gp, hp)
+        @test_throws DimensionMismatch run_heat_simulation(ones(3, 5, 6), gp, hp)
+    end
+
     @testset "insulated boundaries conserve energy" begin
         VHC = [1e6 * (1 + (i + 2j + 3l) % 4) for i in 1:4, j in 1:5, l in 1:6]
         k = [0.2 + 0.1 * ((2i + j + l) % 5) for i in 1:4, j in 1:5, l in 1:6]
