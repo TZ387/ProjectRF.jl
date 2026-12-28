@@ -23,8 +23,9 @@
         @test run_heat_simulation(fill(1e5, dims), gp, hp) ≈ fill(37.1, dims)
     end
 
-    @testset "a negative phase duration is an error" begin
+    @testset "a negative or infinite phase duration is an error" begin
         @test_throws ArgumentError HeatPhase(duration = -1.0)
+        @test_throws ArgumentError HeatPhase(duration = Inf)
     end
 
     @testset "Qel from another grid is an error" begin

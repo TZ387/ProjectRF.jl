@@ -24,7 +24,7 @@ struct HeatPhase
     Q_extra   :: Union{Real, AbstractArray{<:Real, 3}}  # Additional heat source [W/m³]
 
     function HeatPhase(duration, rf_factor, Q_extra)
-        duration >= 0 || throw(ArgumentError("The duration of a heat phase must be 0 s or more, not $duration s"))
+        0 <= duration < Inf || throw(ArgumentError("The duration of a heat phase must be finite and 0 s or more, not $duration s"))
         return new(duration, rf_factor, Q_extra)
     end
 end
