@@ -15,8 +15,8 @@ function data_coordinates(grid_params, dims)
            axis(grid_params.lz, grid_params.nz, dims[3])
 end
 
-# data may be an Observable, as in the live heat plot.
-function plot_slices(data, grid_params; title = "", colormap = :heat, colorrange = extrema(data),
+# data may be an Observable, as in the live heat plot. Cells with NaN are left out of the plot.
+function plot_slices(data, grid_params; title = "", colormap = :heat, colorrange = extrema(Iterators.filter(isfinite, data)),
                      ticks = range(colorrange..., length = 5), label = "")
     fig = Figure(size = (700, 700))
     Label(fig[0, 1], title, fontsize = 18, tellwidth = false)

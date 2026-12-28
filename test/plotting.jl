@@ -15,6 +15,11 @@ GLMakie.activate!(visible = false)
     end
 end
 
+@testset "slice plot of data with NaN cells" begin
+    data = [i == 1 ? NaN : Float64(i) for i in 1:4, j in 1:4, l in 1:4]
+    @test plot_slices(data, GridParams(0.01, 0.01, 0.01, 4, 4, 4)) isa GLMakie.Figure
+end
+
 @testset "live heat plot" begin
     gp = GridParams(0.01, 0.01, 0.01, 4, 4, 4)
     Qel = [1e5 * l for i in 1:4, j in 1:4, l in 1:4]
