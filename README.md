@@ -154,6 +154,8 @@ The second argument `t` is always 0 and can be left out: the potentials are ampl
 
 Pass `use_gpu = true` to solve on an NVIDIA GPU (Section 1.3); the results are returned as ordinary arrays either way.
 
+If the solver has not converged after 10,000 iterations, it stops with the warning `COCG did not converge` and still returns its last result, which should not be trusted. This can happen when the cells are much thinner along one axis than along the others; choose the numbers of cells so that the cells are less flat.
+
 ### Step 2 — Heat simulation
 
 Pass `Qel` to `run_heat_simulation` to evolve the temperature field:
