@@ -181,22 +181,25 @@ end
 # the cell's mean power density and adds up to the power the electrodes deliver. The displacement
 # current ωε' deposits no heat.
 function calculate_fields(V, rf_params::Config.RFParams, grid_params)
-    C(a, b, c) = @view V[1+a:end-1+a, 1+b:end-1+b, 1+c:end-1+c]  # corner (a, b, c) of every cell
-    dx, dy, dz = grid_params.lx / grid_params.nx, grid_params.ly / grid_params.ny, grid_params.lz / grid_params.nz
-    E_vec = similar(V, 3, size(V, 1) - 1, size(V, 2) - 1, size(V, 3) - 1)
-    Ex, Ey, Ez = (view(E_vec, i, :, :, :) for i in 1:3)
-    Ex .= (C(0,0,0) .+ C(0,1,0) .+ C(0,0,1) .+ C(0,1,1) .- C(1,0,0) .- C(1,1,0) .- C(1,0,1) .- C(1,1,1)) ./ 4dx
-    Ey .= (C(0,0,0) .+ C(1,0,0) .+ C(0,0,1) .+ C(1,0,1) .- C(0,1,0) .- C(1,1,0) .- C(0,1,1) .- C(1,1,1)) ./ 4dy
-    Ez .= (C(0,0,0) .+ C(1,0,0) .+ C(0,1,0) .+ C(1,1,0) .- C(0,0,1) .- C(1,0,1) .- C(0,1,1) .- C(1,1,1)) ./ 4dz
-    # Variance of a field component over the cell, times the spacing squared, from the differences
-    # along four parallel edges at positions (0,0), (1,0), (0,1), (1,1) across the cell
-    variance(d00, d10, d01, d11) = (abs2(d00 - d10 + d01 - d11) + abs2(d00 + d10 - d01 - d11)) / 48 + abs2(d00 - d10 - d01 + d11) / 144
-    E_mag = sqrt.(abs2.(Ex) .+ abs2.(Ey) .+ abs2.(Ez) .+
-                  variance.(C(0,0,0) .- C(1,0,0), C(0,1,0) .- C(1,1,0), C(0,0,1) .- C(1,0,1), C(0,1,1) .- C(1,1,1)) ./ dx^2 .+
-                  variance.(C(0,0,0) .- C(0,1,0), C(1,0,0) .- C(1,1,0), C(0,0,1) .- C(0,1,1), C(1,0,1) .- C(1,1,1)) ./ dy^2 .+
-                  variance.(C(0,0,0) .- C(0,0,1), C(1,0,0) .- C(1,0,1), C(0,1,0) .- C(0,1,1), C(1,1,0) .- C(1,1,1)) ./ dz^2)
-    Q_el  = 0.5 .* (rf_params.sigma .+ rf_params.ω * Config.epsilon_0 .* rf_params.epsilon_im) .* E_mag .^ 2
+    nx, ny, nz = size(V) .- 1
+    dx, dy, dz = grid_params.lx / nx, grid_params.ly / ny, grid_params.lz / nz
+    E_vec, E_mag = similar(V, 3, nx, ny, nz), zeros(nx, ny, nz)
+    Threads.@threads for k in 1:nz
+        for j in 1:ny, i in 1:nx
+            v = SArray{Tuple{2,2,2}}(@view V[i:i+1, j:j+1, k:k+1])
+            # Potential drops along the four parallel edges in each direction
+            Dx, Dy, Dz = v[1, :, :] - v[2, :, :], v[:, 1, :] - v[:, 2, :], v[:, :, 1] - v[:, :, 2]
+            E_vec[:, i, j, k] = SVector(sum(Dx) / 4dx, sum(Dy) / 4dy, sum(Dz) / 4dz)
+            E_mag[i, j, k] = sqrt(mean_abs2(Dx) / dx^2 + mean_abs2(Dy) / dy^2 + mean_abs2(Dz) / dz^2)
+        end
+    end
+    Q_el = 0.5 .* (rf_params.sigma .+ rf_params.ω * Config.epsilon_0 .* rf_params.epsilon_im) .* E_mag .^ 2
     return Q_el, E_mag, E_vec
 end
+
+# Mean of |f|² over a rectangle on which f is bilinear, from its corner values d, a 2×2 matrix:
+# |mean of f|² plus its variance
+mean_abs2(d) = abs2(sum(d)) / 16 + abs2(d[1] - d[2] - d[3] + d[4]) / 144 +
+               (abs2(d[1] - d[2] + d[3] - d[4]) + abs2(d[1] + d[2] - d[3] - d[4])) / 48
 
 end # module RFSolver
