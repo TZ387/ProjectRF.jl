@@ -28,6 +28,14 @@
         @test_throws ArgumentError HeatPhase(duration = Inf)
     end
 
+    @testset "a cell without heat capacity is an error, one with infinite heat capacity keeps its temperature" begin
+        solve(VHC) = run_heat_simulation(fill(1e5, dims), gp, HeatParams([HeatPhase(duration = 1.0, rf_factor = 1.0)], 0,
+                                         fill(37.0, dims), [n == 1 ? VHC : 2e6 for n in LinearIndices(dims)], fill(0.5, dims)))
+        @test_throws "VHC must be above 0" solve(0.0)
+        T = solve(Inf)
+        @test T[1] == 37 && all(>(37), T[2:end])
+    end
+
     @testset "Qel from another grid is an error" begin
         hp = HeatParams([HeatPhase(duration = 1.0, rf_factor = 1.0)], 0, fill(37.0, dims), fill(2e6, dims), fill(0.5, dims))
         @test_throws DimensionMismatch run_heat_simulation(ones(4, 5, 7), gp, hp)

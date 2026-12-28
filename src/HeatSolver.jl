@@ -110,6 +110,7 @@ function solve_heat_schedule(Qel, heat_params, grid_params; update_cb = nothing,
     dims = (grid_params.nx, grid_params.ny, grid_params.nz)
     all(A -> size(A) == dims, (Qel, T_initial, VHC, k)) ||
         throw(DimensionMismatch("Qel, T_initial, VHC and k must have the size of the grid, $dims"))
+    all(>(0), VHC) || throw(ArgumentError("VHC must be above 0 in every cell; for air it is about 1.2e3 J/(m³·K)"))
 
     to_device(A) = use_gpu ? CuArray(A) : A
     kx, ky, kz = face_conductances(k, grid_params)
