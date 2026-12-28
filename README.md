@@ -49,7 +49,11 @@ The model has no blood perfusion, the tissue properties do not change with tempe
    Pkg.instantiate()
    ```
 
-Now you can run the examples in `Examples/` and modify them.
+Now you can run the examples in `Examples/` and modify them:
+
+```julia
+include("Examples/Example1.jl")
+```
 
 In later sessions `Pkg.instantiate()` is not needed: start Julia in this folder, run `using Pkg` and `Pkg.activate(".")`, and then an example. The Julia extension for VS Code activates the folder by itself when you open it.
 
