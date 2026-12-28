@@ -72,18 +72,11 @@ end
 
 # Function to setup material properties matrices based on the geometry
 function setup_material_properties(material_indices, materials)
-    sigma, epsilon_re, epsilon_im, VHC, k = (zeros(size(material_indices)) for _ in 1:5)
-
-    for i in eachindex(material_indices)
-        mat = materials[material_indices[i]]
-        sigma[i]      = mat[:sigma]
-        epsilon_re[i] = mat[:epsilon_re]
-        epsilon_im[i] = mat[:epsilon_im]
-        VHC[i]        = mat[:VHC]
-        k[i]          = mat[:k]
+    indices = unique(material_indices)
+    return map((:sigma, :epsilon_re, :epsilon_im, :VHC, :k)) do property
+        values = Dict(i => Float64(materials[i][property]) for i in indices)
+        getindex.(Ref(values), material_indices)
     end
-    
-    return sigma, epsilon_re, epsilon_im, VHC, k
 end
 
 end # module Config
