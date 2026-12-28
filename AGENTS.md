@@ -26,7 +26,7 @@ Instructions for AI coding agents working in this repository.
 The codebase is meant to stay lean. Prefer the solution with the least code, as long as it stays readable.
 
 - **New features.** Add only the code the feature needs. No boilerplate, and no options or abstractions for cases that do not exist yet.
-- **Existing code.** If you see something that can be written more efficiently and with less code, take the opportunity. Make it its own commit, separate from the task you were given. The repetition between example scripts is the exception (see below).
+- **Existing code.** If you see something that can be improved, such as code that could be shorter or more efficient, propose it and wait; the maintainer decides. When asked to analyse or check the code, only propose. For each proposal, say what it gains, what it costs and for which inputs it does not help. Make an accepted change its own commit, separate from the task you were given. Leave the repetition between example scripts as it is (see below).
 - **Comments.** Keep them few and short. Comment only what the code does not make obvious; no long explanatory blocks, and no comments that restate the code.
 
 ## Examples are deliberately simple
