@@ -41,8 +41,7 @@ export save_simulation, load_simulation
     _, Qel, E_mag, E_vec, V = run_simulation(gp, rf, bc)
     plot_graphs(ones(Int, n), gp, Qel, E_mag, E_vec, V)
     fig = plot_slices(Qel, gp)
-    display(GLMakie.Screen(), fig)
-    first(contents(fig[3, 1][1, 1])).active[] = true  # the switch "Value under mouse"
+    GLMakie.Makie.colorbuffer(display(GLMakie.Screen(), fig))  # draws a frame, without which there is no tooltip
     events(fig).mouseposition[] = (300, 420)
     sleep(1)  # lets the tooltip appear
     hp = HeatParams([HeatPhase(duration = 1.0, rf_factor = 1.0)], 1, fill(37.0, n), fill(4e6, n), fill(0.5, n))

@@ -17,7 +17,7 @@ function data_coordinates(grid_params, dims)
 end
 
 # Cells with NaN are left out of the plot. data may be an Observable, as in the live heat plot,
-# which has no switch to show the value under the mouse.
+# which does not show the value under the mouse.
 function plot_slices(data, grid_params; title = "", colormap = :heat, colorrange = extrema(Iterators.filter(isfinite, data)),
                      ticks = range(colorrange..., length = 5), label = "")
     fig = Figure(size = (700, 700))
@@ -36,7 +36,7 @@ function plot_slices(data, grid_params; title = "", colormap = :heat, colorrange
     return fig
 end
 
-# Adds a switch that shows the position and value of the data point under the mouse
+# Shows the position and value of the data point under the mouse, with a switch to turn this off
 function value_switch!(gridpos, ax, plt, x, y, z, lz, data)
     plt.inspector_label = function (_, _, p)
         p = inv(plt.model[]) * Point4(p..., 1)  # undoes the scaling of the scene
@@ -44,9 +44,9 @@ function value_switch!(gridpos, ax, plt, x, y, z, lz, data)
         return @sprintf("x = %.4g mm\ny = %.4g mm\nz = %.4g mm\nvalue = %.4g", 1000x[i], 1000y[j], 1000z[k], data[i, j, k])
     end
     layout = GridLayout(gridpos, halign = :left, tellwidth = false)
-    show_values = Toggle(layout[1, 1])
+    show_values = Toggle(layout[1, 1], active = true)
     Label(layout[1, 2], "Value under mouse")
-    on(is_active -> (is_active ? Makie.enable! : Makie.disable!)(DataInspector(ax)), show_values.active)
+    on(is_active -> (is_active ? Makie.enable! : Makie.disable!)(DataInspector(ax)), show_values.active; update = true)
 end
 
 # Adds a slider with arrow buttons, a value label and a visibility toggle for each
