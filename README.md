@@ -91,7 +91,7 @@ $$Q_{el} = \frac{1}{2} (\sigma + \omega\epsilon'') |\mathbf{E}|^2 \quad \text{[W
 
 The displacement current deposits no heat; $\epsilon'$ only changes how the field is distributed. $V$ and $\mathbf{E}$ are peak amplitudes, so $|\mathbf{E}|$ is $\sqrt{2}$ times the RMS field; with RMS values the factor $\frac{1}{2}$ drops out.
 
-The potential is computed with linear finite elements on a uniform hexahedral grid, using a matrix-free COCG solver [6], the variant of the conjugate gradient method for complex symmetric systems. $Q_{el}$ of a cell is the mean of the power density over the cell, which is exact for these elements, so the $Q_{el}$ of all cells adds up to the power the electrodes deliver.
+The potential is computed with linear finite elements on a uniform hexahedral grid, using a matrix-free COCG solver [6], the variant of the conjugate gradient method for complex symmetric systems. When the cells are at least twice as thin along one axis (x, y or z) as along both others, the solver is preconditioned along the grid lines of that axis and needs far fewer iterations; otherwise it is preconditioned by the diagonal of the matrix. $Q_{el}$ of a cell is the mean of the power density over the cell, which is exact for these elements, so the $Q_{el}$ of all cells adds up to the power the electrodes deliver.
 
 ### 1.2 Heat equation
 
@@ -125,9 +125,9 @@ To need fewer steps, the solver uses super time stepping (RKL1 [8]): a step of $
 
 The heat update kernel is parallelised (when Julia runs with several threads, see [Enabling multiple threads](#enabling-multiple-threads)) by partitioning the grid's z-dimension into chunks, one per Julia thread. The thread count is printed at the start of each phase.
 
-The RF solver's matrix-vector product is parallelised over alternating z-layers, and the COCG vector updates over chunks of the vectors; both use all Julia threads.
+The RF solver's matrix-vector product is parallelised over alternating z-layers, the preconditioner over the grid lines, and the COCG vector updates over chunks of the vectors; all three use all Julia threads.
 
-With `use_gpu = true` (see Usage) the heat update and the COCG iterations of the RF solve run on an NVIDIA GPU through [CUDA.jl](https://cuda.juliagpu.org/), in double precision like the CPU code, with one GPU thread per cell in the heat update and the matrix-vector product. On an RTX 2060 SUPER compared with eight CPU threads, the heat simulation on Example 1's grid is about ten times faster, and `run_simulation` on Example 6's grid about six times. The first GPU run in a Julia session takes about 15 s longer, while CUDA starts and compiles the kernels.
+With `use_gpu = true` (see Usage) the heat update and the COCG iterations of the RF solve run on an NVIDIA GPU through [CUDA.jl](https://cuda.juliagpu.org/), in double precision like the CPU code, with one GPU thread per cell in the heat update and the matrix-vector product, and one per grid line in the preconditioner. On an RTX 2060 SUPER compared with eight CPU threads, the heat simulation on Example 1's grid is about ten times faster, and `run_simulation` on Example 6's grid about six times. The first GPU run in a Julia session takes about 15 s longer, while CUDA starts and compiles the kernels.
 
 ## 2. Usage
 
@@ -158,7 +158,7 @@ The second argument `t` is always 0 and can be left out: the potentials are ampl
 
 Pass `use_gpu = true` to solve on an NVIDIA GPU (Section 1.3); the results are returned as ordinary arrays either way.
 
-If the solver has not converged after 10,000 iterations, it stops with the warning `COCG did not converge` and still returns its last result, which should not be trusted. This can happen when the cells are much thinner along one axis than along the others; choose the numbers of cells so that the cells are less flat.
+If the solver has not converged after 10,000 iterations, it stops with the warning `COCG did not converge` and still returns its last result, which should not be trusted. This can happen when the cells are much thinner along two axes than along the third; choose the numbers of cells so that the cells are less elongated.
 
 ### Step 2 — Heat simulation
 

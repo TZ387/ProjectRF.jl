@@ -15,8 +15,10 @@ using CUDA: CUDA
             @test T_gpu ≈ run_heat_simulation(Q, gp, hp) rtol = 1e-12
         end
 
-        @testset "RF solver matches the CPU" begin
-            gp = GridParams(0.09, 0.09, 0.05, 18, 18, 10)
+        # Cubic cells, and cells thin along each axis
+        @testset "RF solver matches the CPU, domain $lengths m" for lengths in
+                ((0.09, 0.09, 0.05), (0.0015, 0.09, 0.05), (0.09, 0.0015, 0.05), (0.09, 0.09, 0.0008))
+            gp = GridParams(lengths..., 18, 18, 10)
             sigma = [0.1 + 0.05 * l for i in 1:18, j in 1:18, l in 1:10]
             rf = RFParams(sigma, [1e4 * (l % 3) for i in 1:18, j in 1:18, l in 1:10], fill(100.0, size(sigma)), 1e6)
             electrode(x, t) = abs(x[1]) <= 0.02 && abs(x[2]) <= 0.02 ? 100.0 * (1 + x[2] / 0.02) : nothing

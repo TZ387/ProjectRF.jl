@@ -55,10 +55,12 @@ using Ferrite: get_node_coordinate
         @test Qel ≈ 0.5 .* σ .* (10 / gp.lz)^2 rtol = 1e-6
     end
 
-    @testset "turning a problem that varies along every axis turns its solution" begin
-        n, lengths = (4, 5, 6), (0.01, 0.02, 0.015)
-        σ = [0.05 + 0.1 * ((3i + 5j * k + 2k) % 7) for i in 1:4, j in 1:5, k in 1:6]
-        ε_re = [500.0 * ((i * j + 4k) % 5) for i in 1:4, j in 1:5, k in 1:6]
+    # In the second problem, the cells are over 500 times thinner along one axis. There COCG does not
+    # converge with only the diagonal as preconditioner.
+    @testset "turning a problem that varies along every axis turns its solution, $n cells" for (n, lengths) in
+            (((4, 5, 6), (0.01, 0.02, 0.015)), ((16, 17, 18), (1.6e-5, 0.02, 0.01)))
+        σ = [10.0^-((3i + 5j * k + 2k) % 7) for i in 1:n[1], j in 1:n[2], k in 1:n[3]]
+        ε_re = [500.0 * ((i * j + 4k) % 5) for i in 1:n[1], j in 1:n[2], k in 1:n[3]]
         function solve(p, electrode, ground)  # axis m of the turned problem is axis p[m] of the original
             rf = RFParams(permutedims(σ, p), permutedims(ε_re, p), zeros(n[p]), 2π * 1e6)
             bc = Dict(electrode => x -> 10.0, ground => x -> 0.0)

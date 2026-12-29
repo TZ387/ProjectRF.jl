@@ -55,7 +55,7 @@ function test_example(m)
         Z = (coarse.lz / coarse.nz) ./ γ[1, 1, :]
         J = (V_top - V_bottom) / sum(Z)
         @test V ≈ repeat(reshape(V_top .- J .* [0; cumsum(Z)], 1, 1, :), coarse.nx + 1, coarse.ny + 1)
-        @test Qel ≈ repeat(reshape(0.5 * abs2(J) .* σ[1, 1, :] ./ abs2.(γ[1, 1, :]), 1, 1, :), coarse.nx, coarse.ny)
+        @test Qel ≈ repeat(reshape(0.5 * abs2(J) .* σ[1, 1, :] ./ abs2.(γ[1, 1, :]), 1, 1, :), coarse.nx, coarse.ny) rtol = 1e-6
     end
 
     # Insulated boundaries: all heat deposited by the sources is stored

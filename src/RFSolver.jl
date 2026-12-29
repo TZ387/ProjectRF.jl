@@ -48,6 +48,64 @@ function add_cells_kernel!(y, v, nodes, κ, Ke)
     return
 end
 
+# ── Line preconditioner ───────────────────────────────────────────────────────
+# Where cells are much thinner along one axis, the coupling along it dominates K. Its tridiagonal
+# part along the grid lines of that axis is factored as L·D·Lᵀ, and COCG solves the system of
+# L⁻¹·K·L⁻ᵀ for Lᵀ·V, with D as the diagonal preconditioner.
+
+# Overwrites d, the diagonal of K, with D and returns the off-diagonal of L, stored at the first
+# node of each pair, with the lines along its second dimension
+function factor_lines!(d, κ, fixed, Ke, axis)
+    l, step = zero(d), CartesianIndex(ntuple(==(axis), 3))
+    for corner in CartesianIndices((0:1, 0:1, 0:1))
+        corner[axis] == 0 && (view(l, CartesianIndices(κ) .+ corner) .+= Ke[1, 1 + 2^(axis - 1)] .* κ)
+    end
+    for I in CartesianIndices(d)[fixed]  # nodes with a given potential are not coupled
+        l[I] = 0
+        I[axis] > 1 && (l[I - step] = 0)
+    end
+    for I in CartesianIndices(d)
+        iszero(l[I]) && continue
+        coupling = l[I]
+        l[I] /= d[I]
+        d[I + step] -= coupling * l[I]
+    end
+    return reshape(l, prod(size(d)[1:axis-1]), size(d, axis), :)
+end
+
+# v = L⁻¹v (forward) or L⁻ᵀv, on the lines (s, :, q) of v, one for each s. Shared by the CPU and GPU.
+@inline function sweep_lines!(v, l, lines, q, forward)
+    n = size(l, 2)
+    @inbounds for m in 2:n
+        i, prev = forward ? (m, m - 1) : (n + 1 - m, n + 2 - m)
+        @simd ivdep for s in lines
+            v[s, i, q] -= l[s, min(i, prev), q] * v[s, prev, q]
+        end
+    end
+end
+
+function sweep!(v, l, forward)
+    v3 = reshape(v, size(l))
+    Threads.@threads for (lines, q) in collect(Iterators.product(Iterators.partition(axes(l, 1), 128), axes(l, 3)))
+        sweep_lines!(v3, l, lines, q, forward)
+    end
+    return v
+end
+
+function sweep!(v::CuArray, l, forward)
+    @cuda threads = 256 blocks = cld(length(l), 256size(l, 2)) sweep_kernel!(reshape(v, size(l)), l, forward)
+    return v
+end
+
+function sweep_kernel!(v, l, forward)
+    c = (blockIdx().x - 1) * blockDim().x + threadIdx().x
+    if c <= size(l, 1) * size(l, 3)
+        s, q = Tuple(CartesianIndices((size(l, 1), size(l, 3)))[c])
+        sweep_lines!(v, l, s:s, q, forward)
+    end
+    return
+end
+
 # ── Jacobi-preconditioned COCG ────────────────────────────────────────────────
 # COCG is CG for complex symmetric systems: the products uᵀv are not conjugated (van der Vorst
 # and Melissen 1990). Stops when ‖r‖ ≤ reltol·‖r₀‖, as IterativeSolvers.cg! did. The vector work
@@ -86,7 +144,7 @@ function cg_step!(x::CuArray, r, u, c, d_inv, α)
     return sum(abs2, r), mapreduce((ri, di) -> di * ri^2, +, r, d_inv)
 end
 
-# Solves A x = b from the given x, with A applied by matvec!(y, v) and d_inv = 1 ./ diag(A).
+# Solves A x = b from the given x, with A applied by matvec!(y, v) and preconditioned by d_inv.
 # Overwrites b with the residual r. Returns the number of iterations, the final ‖r‖ and whether
 # it converged.
 function cocg!(x, matvec!, b, d_inv; reltol, maxiter)
@@ -107,8 +165,9 @@ function cocg!(x, matvec!, b, d_inv; reltol, maxiter)
 end
 
 # Solves ∇·[(σ + ωε'' − iωε')∇V] = 0 for the complex amplitude V at the nodes, (nx+1, ny+1, nz+1),
-# with Jacobi-preconditioned COCG. K is never assembled: on the uniform grid each cell's stiffness
-# matrix is its complex conductivity κ times one reference matrix.
+# with COCG, preconditioned by the diagonal of K, or along the lines of one axis if the cells are
+# much thinner along it. K is never assembled: on the uniform grid each cell's stiffness matrix is
+# its complex conductivity κ times one reference matrix.
 # With use_gpu = true the COCG iterations run on the GPU; set-up and result stay on the CPU.
 function solve_rf(grid, rf_params::Config.RFParams, grid_params::Config.GridParams, boundary_conditions;
                   use_gpu::Bool = false)
@@ -141,23 +200,28 @@ function solve_rf(grid, rf_params::Config.RFParams, grid_params::Config.GridPara
     S, M = [1 -1; -1 1], [2 1; 1 2] / 6
     Ke = SMatrix{8,8}(kron(M, M, S) * dy * dz / dx + kron(M, S, M) * dx * dz / dy + kron(S, M, M) * dx * dy / dz)
 
-    # ── Jacobi preconditioner ───────────────────────────────────────────────
+    # ── Preconditioner ──────────────────────────────────────────────────────
     d = zeros(ComplexF64, nx + 1, ny + 1, nz + 1)
     for c in 0:1, b in 0:1, a in 0:1  # the diagonal entries of Ke are all equal
         view(d, 1+a:nx+a, 1+b:ny+b, 1+c:nz+c) .+= Ke[1, 1] .* κ
     end
     d[fixed] .= 1
+    to_device(A) = use_gpu ? CuArray(A) : A
+    h = (dx, dy, dz)
+    use_lines = count(<(2minimum(h)), h) == 1  # cells at least twice as thin along one axis as along the others
+    l, w = use_lines ? to_device.((factor_lines!(d, κ, fixed, Ke, argmin(h)), similar(V))) : (nothing, nothing)
     d_inv = map!(x -> iszero(x) ? x : 1 / x, d, d)  # nodes inside a perfect insulator (κ = 0) stay at 0 V
 
-    # ── Matrix-free matvec y = K v ──────────────────────────────────────────
-    to_device(A) = use_gpu ? CuArray(A) : A
+    # ── Matrix-free matvec y = K v, or y = L⁻¹·K·L⁻ᵀ v with lines ───────────
     nodes = LinearIndices(d)
     κ_dev, fixed_dev = to_device(κ), to_device(fixed)
 
     function matvec!(y, v)
+        use_lines && (v = sweep!(copyto!(w, v), l, false))
         fill!(y, 0.0)
         add_cells!(y, v, nodes, κ_dev, Ke)
         view(y, fixed_dev) .= view(v, fixed_dev)  # identity rows
+        use_lines && sweep!(y, l, true)
         return y
     end
 
@@ -165,6 +229,7 @@ function solve_rf(grid, rf_params::Config.RFParams, grid_params::Config.GridPara
     V = to_device(V)
     iterations, residual, converged = cocg!(V, matvec!, copy(V), to_device(vec(d_inv));
                                             reltol = 1e-8, maxiter = 10_000)
+    use_lines && sweep!(V, l, false)  # from Lᵀ·V to V
     if converged
         @info "COCG converged in $iterations iterations"
     else
