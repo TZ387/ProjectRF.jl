@@ -46,7 +46,6 @@ function value_switch!(gridpos, ax, plt, x, y, z, lz, data)
     layout = GridLayout(gridpos, halign = :left, tellwidth = false)
     show_values = Toggle(layout[1, 1])
     Label(layout[1, 2], "Value under mouse")
-    # The inspector is created only when first switched on, as it takes about 10 s to compile
     on(is_active -> (is_active ? Makie.enable! : Makie.disable!)(DataInspector(ax)), show_values.active)
 end
 

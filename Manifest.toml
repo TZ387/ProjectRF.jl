@@ -2,7 +2,7 @@
 
 julia_version = "1.13.2"
 manifest_format = "2.1"
-project_hash = "fd257e498de1f849ce2d3e98b5314e86f0a8a538"
+project_hash = "9d3b7785560f4c326dc360581145efbade4b17a0"
 
 [[deps.AbstractFFTs]]
 deps = ["LinearAlgebra"]
@@ -1793,7 +1793,7 @@ version = "1.13.0"
     IJulia = "7073ff75-c697-5162-941a-fcdaad2a7d2a"
 
 [[deps.ProjectRF]]
-deps = ["CUDA", "Ferrite", "GLMakie", "HDF5", "LinearAlgebra", "Printf", "StaticArrays"]
+deps = ["CUDA", "Ferrite", "GLMakie", "HDF5", "LinearAlgebra", "PrecompileTools", "Printf", "StaticArrays"]
 path = "."
 uuid = "b5d11546-cacb-4622-8a6b-042bba915b18"
 version = "0.1.0"
