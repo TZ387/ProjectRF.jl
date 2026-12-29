@@ -20,6 +20,21 @@ end
     @test plot_slices(data, GridParams(0.01, 0.01, 0.01, 4, 4, 4)) isa GLMakie.Figure
 end
 
+@testset "value under the mouse, $dims points" for dims in ((6, 5, 4), (7, 6, 5))  # cell and nodal data
+    gp = GridParams(0.3, 0.2, 0.01, 6, 5, 4)
+    data = [100i + 10j + k for i in 1:dims[1], j in 1:dims[2], k in 1:dims[3]]
+    ax = only(filter(b -> b isa GLMakie.LScene, plot_slices(data, gp).content))
+    plt = only(filter(p -> p isa GLMakie.VolumeSlices, ax.scene.plots))
+    first_point = dims == (6, 5, 4) ? (-0.125, -0.08, 0.00125) : (-0.15, -0.1, 0.0)  # x, y and depth
+    for steps in ((0, 0, 0), (1, 2, 3), (4, 3, 1))
+        x, y, z = first_point .+ steps .* (0.05, 0.04, 0.0025)
+        p = plt.model[] * GLMakie.Point4(x, y, gp.lz - z, 1)  # on the screen, z runs up and the axes are scaled
+        position = split(plt.inspector_label[](plt, 1, p[GLMakie.Vec(1, 2, 3)]), r" mm\n|\n")
+        numbers = [parse(Float64, last(split(part))) for part in position]
+        @test numbers ≈ [1000x, 1000y, 1000z, data[(steps .+ 1)...]]
+    end
+end
+
 @testset "live heat plot" begin
     gp = GridParams(0.01, 0.01, 0.01, 4, 4, 4)
     Qel = [1e5 * l for i in 1:4, j in 1:4, l in 1:4]

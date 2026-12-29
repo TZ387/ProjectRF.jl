@@ -154,7 +154,7 @@ boundary_conditions = Dict(
 
 The second argument `t` is always 0 and can be left out: the potentials are amplitudes of an alternating voltage, not its values over time. To shift the phase of an electrode, return a complex number, such as `10 * cis(π/2)` for 10 V a quarter of a period later.
 
-`Qel` and `E_mag` are cell arrays of size `(nx, ny, nz)`, `E_vec` is `(3, nx, ny, nz)`, and `V` is the potential at the grid nodes, `(nx+1, ny+1, nz+1)`. `E_mag` is the root mean square of $|\mathbf{E}|$ over each cell, so that `Qel` = ½(σ + ωε'')`E_mag`², and `E_vec` is the mean field of each cell. `V` and `E_vec` are complex amplitudes (Section 1.1): `abs.(V)` is the amplitude of the potential and `angle.(V)` its phase. `plot_graphs` shows $|V|$, and in each cell the direction of the field at the instant it is strongest there.
+`Qel` and `E_mag` are cell arrays of size `(nx, ny, nz)`, `E_vec` is `(3, nx, ny, nz)`, and `V` is the potential at the grid nodes, `(nx+1, ny+1, nz+1)`. `E_mag` is the root mean square of $|\mathbf{E}|$ over each cell, so that `Qel` = ½(σ + ωε'')`E_mag`², and `E_vec` is the mean field of each cell. `V` and `E_vec` are complex amplitudes (Section 1.1): `abs.(V)` is the amplitude of the potential and `angle.(V)` its phase. `plot_graphs` shows $|V|$, and in each cell the direction of the field at the instant it is strongest there. With "Value under mouse" switched on in a slice plot, the mouse over a slice shows the position and value of the data point under it; the first time in a Julia session this takes about 10 s to start. The live heat plot does not have this switch.
 
 Pass `use_gpu = true` to solve on an NVIDIA GPU (Section 1.3); the results are returned as ordinary arrays either way.
 

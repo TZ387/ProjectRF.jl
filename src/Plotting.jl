@@ -1,6 +1,7 @@
 module Plotting
 
 using GLMakie
+using Printf
 
 export plot_slices, plot_field_directions, plot_graphs
 
@@ -15,7 +16,8 @@ function data_coordinates(grid_params, dims)
            axis(grid_params.lz, grid_params.nz, dims[3])
 end
 
-# data may be an Observable, as in the live heat plot. Cells with NaN are left out of the plot.
+# Cells with NaN are left out of the plot. data may be an Observable, as in the live heat plot,
+# which has no switch to show the value under the mouse.
 function plot_slices(data, grid_params; title = "", colormap = :heat, colorrange = extrema(Iterators.filter(isfinite, data)),
                      ticks = range(colorrange..., length = 5), label = "")
     fig = Figure(size = (700, 700))
@@ -30,7 +32,22 @@ function plot_slices(data, grid_params; title = "", colormap = :heat, colorrange
     Colorbar(fig[1, 2]; colormap, limits = colorrange, ticks, label)
     plt = volumeslices!(ax, x, y, grid_params.lz .- z, data; colormap, colorrange)  # top face drawn on top
     slice_controls!(fig[2, 1], plt, length.((x, y, z)))
+    data isa Observable || value_switch!(fig[3, 1], ax, plt, x, y, z, grid_params.lz, data)
     return fig
+end
+
+# Adds a switch that shows the position and value of the data point under the mouse
+function value_switch!(gridpos, ax, plt, x, y, z, lz, data)
+    plt.inspector_label = function (_, _, p)
+        p = inv(plt.model[]) * Point4(p..., 1)  # undoes the scaling of the scene
+        i, j, k = map((c, v) -> argmin(abs.(c .- v)), (x, y, lz .- z), Tuple(p)[1:3])
+        return @sprintf("x = %.4g mm\ny = %.4g mm\nz = %.4g mm\nvalue = %.4g", 1000x[i], 1000y[j], 1000z[k], data[i, j, k])
+    end
+    layout = GridLayout(gridpos, halign = :left, tellwidth = false)
+    show_values = Toggle(layout[1, 1])
+    Label(layout[1, 2], "Value under mouse")
+    # The inspector is created only when first switched on, as it takes about 10 s to compile
+    on(is_active -> (is_active ? Makie.enable! : Makie.disable!)(DataInspector(ax)), show_values.active)
 end
 
 # Adds a slider with arrow buttons, a value label and a visibility toggle for each
