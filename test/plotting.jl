@@ -35,6 +35,20 @@ end
     end
 end
 
+@testset "log colour scale" begin
+    gp = GridParams(0.3, 0.2, 0.01, 6, 5, 4)
+    switches(fig) = filter(b -> b isa GLMakie.Toggle, GLMakie.contents(only(GLMakie.contents(fig[3, 1]))))
+    data = [k == 1 ? 0.0 : 10.0^(i + k) for i in 1:6, j in 1:5, k in 1:4]  # 0 and 10³ to 10¹⁰
+    fig = plot_slices(data, gp)
+    plt = only(filter(p -> p isa GLMakie.VolumeSlices, only(filter(b -> b isa GLMakie.LScene, fig.content)).scene.plots))
+    for (is_log, range, scale) in ((true, [1e6, 1e10], log10), (false, [0, 1e10], identity))
+        switches(fig)[2].active[] = is_log
+        @test collect(plt.colorrange[]) ≈ range && plt.colorscale[] == scale
+    end
+    # Only "Value under mouse" for material numbers, a constant field and negative values
+    @test all(d -> length(switches(plot_slices(d, gp))) == 1, (ones(Int, size(data)), ones(size(data)), -data))
+end
+
 @testset "live heat plot" begin
     gp = GridParams(0.01, 0.01, 0.01, 4, 4, 4)
     Qel = [1e5 * l for i in 1:4, j in 1:4, l in 1:4]

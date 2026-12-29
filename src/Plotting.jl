@@ -17,7 +17,7 @@ function data_coordinates(grid_params, dims)
 end
 
 # Cells with NaN are left out of the plot. data may be an Observable, as in the live heat plot,
-# which does not show the value under the mouse.
+# which has neither the value under the mouse nor the log scale.
 function plot_slices(data, grid_params; title = "", colormap = :heat, colorrange = extrema(Iterators.filter(isfinite, data)),
                      ticks = range(colorrange..., length = 5), label = "")
     fig = Figure(size = (700, 700))
@@ -29,24 +29,48 @@ function plot_slices(data, grid_params; title = "", colormap = :heat, colorrange
 
     x, y, z = data_coordinates(grid_params, size(to_value(data)))
 
-    Colorbar(fig[1, 2]; colormap, limits = colorrange, ticks, label)
     plt = volumeslices!(ax, x, y, grid_params.lz .- z, data; colormap, colorrange)  # top face drawn on top
+    colorbar = Colorbar(fig[1, 2], plt; ticks, label)
     slice_controls!(fig[2, 1], plt, length.((x, y, z)))
-    data isa Observable || value_switch!(fig[3, 1], ax, plt, x, y, z, grid_params.lz, data)
+    data isa Observable && return fig
+    switches = GridLayout(fig[3, 1], halign = :left, tellwidth = false)
+    value_switch!(switches, ax, plt, x, y, z, grid_params.lz, data)
+    # No log scale for material numbers, a constant field or negative values
+    if eltype(data) <: AbstractFloat && colorrange[1] < colorrange[2] && !any(<(0), data)
+        log_switch!(switches, plt, colorbar, colorrange, ticks)
+    end
     return fig
 end
 
 # Shows the position and value of the data point under the mouse, with a switch to turn this off
-function value_switch!(gridpos, ax, plt, x, y, z, lz, data)
+function value_switch!(layout, ax, plt, x, y, z, lz, data)
     plt.inspector_label = function (_, _, p)
         p = inv(plt.model[]) * Point4(p..., 1)  # undoes the scaling of the scene
         i, j, k = map((c, v) -> argmin(abs.(c .- v)), (x, y, lz .- z), Tuple(p)[1:3])
         return @sprintf("x = %.4g mm\ny = %.4g mm\nz = %.4g mm\nvalue = %.4g", 1000x[i], 1000y[j], 1000z[k], data[i, j, k])
     end
-    layout = GridLayout(gridpos, halign = :left, tellwidth = false)
     show_values = Toggle(layout[1, 1], active = true)
     Label(layout[1, 2], "Value under mouse")
     on(is_active -> (is_active ? Makie.enable! : Makie.disable!)(DataInspector(ax)), show_values.active; update = true)
+end
+
+# Adds a switch for a log colour scale. It spans at most four orders of magnitude, as fields fall off
+# by far more than that away from the electrodes; smaller values get the lowest colour.
+function log_switch!(layout, plt, colorbar, (low, high), ticks)
+    log_scale = Toggle(layout[1, 3])
+    Label(layout[1, 4], "Log scale")
+    on(log_scale.active) do is_log
+        # In this order, as the linear range and ticks may include 0, which a log scale cannot show
+        if is_log
+            colorbar.ticks = Makie.automatic
+            plt.colorrange = (max(low, high / 10^4), high)
+            plt.colorscale = log10
+        else
+            plt.colorscale = identity
+            plt.colorrange = (low, high)
+            colorbar.ticks = ticks
+        end
+    end
 end
 
 # Adds a slider with arrow buttons, a value label and a visibility toggle for each
